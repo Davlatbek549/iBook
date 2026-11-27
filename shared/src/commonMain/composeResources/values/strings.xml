@@ -837,6 +837,8 @@ Try searching through your social networks</string>
     <string name="ep_banner_empty">Add a banner</string>
     <string name="ep_banner_description">Banner photo. Change</string>
     <string name="ep_photo_description">Profile photo. Change</string>
+    <string name="profile_banner_description">Your banner. Opens settings</string>
+    <string name="profile_photo_description">Your profile photo. Opens settings</string>
     <string name="ep_public_tag">On your profile</string>
     <string name="ep_public_body">Anyone who can see your profile sees these.</string>
     <string name="ep_name_label">Full name</string>

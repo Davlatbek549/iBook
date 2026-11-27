@@ -18,6 +18,16 @@ interface LocalDataSource {
     fun getUserAvatarUrl(): String?
     fun setUserAvatarUrl(url: String?)
 
+    /**
+     * The banner and speciality Profile shows under the photo. Sign-in does not send them, so
+     * they come from the profile itself (`/users/me`) and are kept here so Profile opens with
+     * them rather than filling in a moment later. [getUserSpecialityKind] is a `SpecialityKind` name, `Work` or `Study`.
+     */
+    fun getUserBannerUrl(): String?
+    fun getUserSpeciality(): String?
+    fun getUserSpecialityKind(): String?
+    fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?)
+
     /** Whether the stored session belongs to an account that has proved its address. */
     fun isEmailVerified(): Boolean
 

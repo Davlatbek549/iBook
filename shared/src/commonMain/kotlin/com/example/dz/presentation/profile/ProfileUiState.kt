@@ -1,11 +1,16 @@
 package com.example.dz.presentation.profile
 
+import com.example.dz.domain.model.SpecialityKind
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.ReadingGoal
 
 data class ProfileUiState(
     val name: String = "",
     val avatarUrl: String? = null,
+    val bannerUrl: String? = null,
+    /** One optional line under the name, as Edit Profile describes it. */
+    val speciality: String? = null,
+    val specialityKind: SpecialityKind? = null,
     val booksOwned: Int = 0,
     val readingGoal: ReadingGoal? = null,
     val friends: List<ProfileFriendUi> = emptyList(),

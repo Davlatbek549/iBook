@@ -9,6 +9,9 @@ private object Keys {
     const val USER_EMAIL = "user_email"
     const val USER_NAME = "user_name"
     const val USER_AVATAR_URL = "user_avatar_url"
+    const val USER_BANNER_URL = "user_banner_url"
+    const val USER_SPECIALITY = "user_speciality"
+    const val USER_SPECIALITY_KIND = "user_speciality_kind"
     const val EMAIL_VERIFIED = "email_verified"
     const val LOGGED_IN = "is_logged_in"
     const val ONBOARDING_COMPLETED = "onboarding_completed"
@@ -58,8 +61,24 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
 
     override fun getUserAvatarUrl(): String? = settings.getStringOrNull(Keys.USER_AVATAR_URL)
 
-    override fun setUserAvatarUrl(url: String?) {
-        if (url.isNullOrBlank()) settings.remove(Keys.USER_AVATAR_URL) else settings.putString(Keys.USER_AVATAR_URL, url)
+    override fun setUserAvatarUrl(url: String?) = putOrRemove(Keys.USER_AVATAR_URL, url)
+
+    override fun getUserBannerUrl(): String? = settings.getStringOrNull(Keys.USER_BANNER_URL)
+
+    override fun getUserSpeciality(): String? = settings.getStringOrNull(Keys.USER_SPECIALITY)
+
+    override fun getUserSpecialityKind(): String? = settings.getStringOrNull(Keys.USER_SPECIALITY_KIND)
+
+    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?) {
+        putOrRemove(Keys.USER_BANNER_URL, bannerUrl)
+        putOrRemove(Keys.USER_SPECIALITY, speciality)
+        // A kind means nothing without the text it describes.
+        putOrRemove(Keys.USER_SPECIALITY_KIND, specialityKind.takeUnless { speciality.isNullOrBlank() })
+    }
+
+    /** Blank is stored as nothing, so a cleared field reads back as `null`, not as "". */
+    private fun putOrRemove(key: String, value: String?) {
+        if (value.isNullOrBlank()) settings.remove(key) else settings.putString(key, value)
     }
 
     override fun saveUserSession(
@@ -94,6 +113,9 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
         settings.remove(Keys.EMAIL_VERIFIED)
         settings.remove(Keys.USER_NAME)
         settings.remove(Keys.USER_AVATAR_URL)
+        settings.remove(Keys.USER_BANNER_URL)
+        settings.remove(Keys.USER_SPECIALITY)
+        settings.remove(Keys.USER_SPECIALITY_KIND)
         settings.putBoolean(Keys.LOGGED_IN, false)
     }
 

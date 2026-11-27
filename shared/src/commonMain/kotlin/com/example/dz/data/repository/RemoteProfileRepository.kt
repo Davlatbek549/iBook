@@ -31,14 +31,15 @@ class RemoteProfileRepository(
         runRemote { ProfileMapper.toDomain(api.removeImage(image)) }.remembered()
 
     /**
-     * Settings, Profile and Home read the name and photo from the session on this device, not the
-     * server, so whatever the server just answered with is written there too, or those screens
-     * would go on showing the old ones. Opening Edit Profile counts: it is a fresh read.
+     * Settings, Profile and Home read the name, photo, banner and speciality from the session on
+     * this device, not the server, so whatever the server just answered with is written there too,
+     * or those screens would go on showing the old ones. Any read of the profile counts.
      */
     private fun AppResult<EditableProfile>.remembered(): AppResult<EditableProfile> {
         if (this is AppResult.Success) {
             rememberName(data.name)
             local.setUserAvatarUrl(data.avatarUrl)
+            local.setUserProfileExtras(data.bannerUrl, data.speciality, data.specialityKind?.name)
         }
         return this
     }

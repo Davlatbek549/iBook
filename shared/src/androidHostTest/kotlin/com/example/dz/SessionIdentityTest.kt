@@ -27,19 +27,28 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 /**
- * Home, Profile and Settings show the reader's photo from the session on this device, so every
- * answer from the server that carries it has to land there: signing in, opening or saving Edit
- * Profile, uploading or removing a photo. Token refresh is covered in [SessionRefreshTest].
+ * Home, Profile and Settings show the reader's photo, banner and speciality from the session on
+ * this device, so every answer from the server that carries them has to land there: signing in,
+ * any read or save of the profile, uploading or removing a picture. Token refresh is covered in
+ * [SessionRefreshTest].
  */
-class SessionAvatarTest {
+class SessionIdentityTest {
 
     private val baseUrl = "https://example.com/api/v1"
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private val photo = "https://example.com/files/avatars/a1.jpg"
 
-    private fun profileJson(avatarUrl: String?) = """
+    private fun quoted(value: String?) = value?.let { "\"$it\"" } ?: "null"
+
+    private fun profileJson(
+        avatarUrl: String?,
+        bannerUrl: String? = null,
+        speciality: String? = null,
+        specialityKind: String? = null,
+    ) = """
         {"user":{"id":"u1","name":"Amelia Hart","email":"amelia@hart.co","emailVerified":true,
-                 "username":"amelia.reads","avatarUrl":${avatarUrl?.let { "\"$it\"" } ?: "null"},"bannerUrl":null},
+                 "username":"amelia.reads","avatarUrl":${quoted(avatarUrl)},"bannerUrl":${quoted(bannerUrl)}},
+         "speciality":${quoted(speciality)},"specialityKind":${quoted(specialityKind)},
          "profileVisibility":"OPEN"}
     """.trimIndent()
 
@@ -122,5 +131,59 @@ class SessionAvatarTest {
         val local = LocalDataSourceImpl(MapSettings())
         local.setUserAvatarUrl("  ")
         assertNull(local.getUserAvatarUrl())
+    }
+
+    @Test
+    fun `reading the profile keeps the banner and speciality for Profile`() = runBlocking {
+        val banner = "https://example.com/files/banners/b1.jpg"
+        val engine = MockEngine {
+            respond(profileJson(photo, banner, "Book editor at a small press", "WORK"), HttpStatusCode.OK, json)
+        }
+        val local = signedIn()
+        createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
+            RemoteProfileRepository(KtorProfileApi(client, baseUrl), local).getEditableProfile()
+        }
+
+        assertEquals(banner, local.getUserBannerUrl())
+        assertEquals("Book editor at a small press", local.getUserSpeciality())
+        assertEquals("Work", local.getUserSpecialityKind())
+
+        val profile = assertIs<AppResult.Success<com.example.dz.domain.model.UserProfile>>(UserRepositoryImpl(local).getProfile()).data
+        assertEquals(banner, profile.bannerUrl)
+        assertEquals("Book editor at a small press", profile.speciality)
+        assertEquals(com.example.dz.domain.model.SpecialityKind.Work, profile.specialityKind)
+    }
+
+    @Test
+    fun `a speciality cleared on the server is cleared here, kind and all`() = runBlocking {
+        val engine = MockEngine { respond(profileJson(photo), HttpStatusCode.OK, json) }
+        val local = signedIn().apply { setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY") }
+        createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
+            RemoteProfileRepository(KtorProfileApi(client, baseUrl), local).getEditableProfile()
+        }
+
+        assertNull(local.getUserBannerUrl())
+        assertNull(local.getUserSpeciality())
+        assertNull(local.getUserSpecialityKind())
+    }
+
+    @Test
+    fun `signing out forgets the banner and speciality`() {
+        val local = LocalDataSourceImpl(MapSettings())
+        local.saveUserSession("u1", "Amelia", "amelia@hart.co", "access", "refresh", true)
+        local.setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY")
+
+        local.clearSession()
+
+        assertNull(local.getUserBannerUrl())
+        assertNull(local.getUserSpeciality())
+        assertNull(local.getUserSpecialityKind())
+    }
+
+    @Test
+    fun `a kind without its text is not kept`() {
+        val local = LocalDataSourceImpl(MapSettings())
+        local.setUserProfileExtras(null, "  ", "STUDY")
+        assertNull(local.getUserSpecialityKind())
     }
 }

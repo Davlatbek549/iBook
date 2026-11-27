@@ -6,8 +6,12 @@ import com.example.dz.core.result.AppResult
 import com.example.dz.domain.usecase.auth.LogoutUseCase
 import com.example.dz.domain.usecase.goal.GetReadingGoalUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
+import com.example.dz.domain.model.EditableProfile
+import com.example.dz.domain.model.UserProfile
+import com.example.dz.domain.usecase.user.GetEditableProfileUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.presentation.mvi.toPresentationMessage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -22,6 +26,8 @@ class ProfileViewModel(
     private val getReadingGoal: GetReadingGoalUseCase,
     private val getFriends: GetFriendsUseCase,
     private val logout: LogoutUseCase,
+    /** The profile from the server: the only source of the banner and speciality. */
+    private val getEditableProfile: GetEditableProfileUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
@@ -42,7 +48,10 @@ class ProfileViewModel(
             ProfileEvent.MembershipClicked -> emitEffect(ProfileEffect.NavigateToMembership)
             ProfileEvent.NotificationsClicked -> emitEffect(ProfileEffect.NavigateToNotifications)
             ProfileEvent.SignOutClicked -> signOut()
-            ProfileEvent.Resumed -> refreshIdentity()
+            ProfileEvent.Resumed -> {
+                refreshIdentity()
+                refreshFromServer()
+            }
         }
     }
 
@@ -50,32 +59,36 @@ class ProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
+            // Who the reader is comes first and only once, from the session on this device, which
+            // is instant. The slower calls below never write it, so however long they take they
+            // cannot put back a name, photo or banner that a refresh has since replaced.
+            val profileResult = getProfile()
+            val profile = (profileResult as? AppResult.Success)?.data
+            _uiState.update {
+                val withIdentity = if (profile != null) it.withIdentity(profile) else it
+                withIdentity.copy(
+                    booksOwned = profile?.booksRead ?: 0,
+                    membershipLabel = profile?.membershipPlan?.title ?: "Free plan",
+                    // A stale streak or a quiet friends row is not worth an error banner over
+                    // an otherwise-loaded profile — only the identity read failing is.
+                    errorMessage = (profileResult as? AppResult.Error)?.error?.toPresentationMessage(),
+                )
+            }
+
             // Independent sources, fetched together rather than one after another — see Home's
-            // ViewModel, which the same three calls are copied from.
+            // ViewModel, which the same calls are copied from.
             coroutineScope {
-                val profileAsync = async { getProfile() }
                 val goalAsync = async { getReadingGoal() }
                 val friendsAsync = async { getFriends() }
 
-                val profileResult = profileAsync.await()
                 val goalResult = goalAsync.await()
-                val friendsResult = friendsAsync.await()
-
-                val profile = (profileResult as? AppResult.Success)?.data
-                val friends = (friendsResult as? AppResult.Success)?.data.orEmpty()
+                val friends = (friendsAsync.await() as? AppResult.Success)?.data.orEmpty()
 
                 _uiState.update {
                     it.copy(
-                        name = profile?.user?.name.orEmpty(),
-                        avatarUrl = profile?.user?.avatarUrl,
-                        booksOwned = profile?.booksRead ?: 0,
-                        membershipLabel = profile?.membershipPlan?.title ?: "Free plan",
-                        // A stale streak or a quiet friends row is not worth an error banner over
-                        // an otherwise-loaded profile — only the identity fetch failing is.
                         readingGoal = (goalResult as? AppResult.Success)?.data,
-                        friends = friends.take(2).map { it.toProfileFriendUi() },
+                        friends = friends.take(2).map { friend -> friend.toProfileFriendUi() },
                         isLoading = false,
-                        errorMessage = (profileResult as? AppResult.Error)?.error?.toPresentationMessage()
                     )
                 }
             }
@@ -83,15 +96,47 @@ class ProfileViewModel(
     }
 
     /**
-     * The name and photo only, from the session on this device. Profile stays alive under Settings
-     * and Edit Profile, so without this it would come back showing what it loaded first.
+     * The identity only, from the session on this device. Profile stays alive under Settings and
+     * Edit Profile, so without this it would come back showing what it loaded first.
      */
     private fun refreshIdentity() {
         viewModelScope.launch {
-            val user = (getProfile() as? AppResult.Success)?.data?.user ?: return@launch
-            _uiState.update { it.copy(name = user.name, avatarUrl = user.avatarUrl) }
+            val profile = (getProfile() as? AppResult.Success)?.data ?: return@launch
+            _uiState.update { it.withIdentity(profile) }
         }
     }
+
+    private var serverRefresh: Job? = null
+
+    /**
+     * Asks the server for the profile and shows what it says. Sign-in does not send the banner or
+     * speciality, so this is how they first arrive; reading the profile also writes them to the
+     * session, so the next open shows them straight away. A failure is quiet: the screen keeps
+     * what the session had, which is the right thing to show offline.
+     */
+    private fun refreshFromServer() {
+        if (serverRefresh?.isActive == true) return
+        serverRefresh = viewModelScope.launch {
+            val profile = (getEditableProfile() as? AppResult.Success)?.data ?: return@launch
+            _uiState.update { it.withIdentity(profile) }
+        }
+    }
+
+    private fun ProfileUiState.withIdentity(profile: UserProfile) = copy(
+        name = profile.user.name,
+        avatarUrl = profile.user.avatarUrl,
+        bannerUrl = profile.bannerUrl,
+        speciality = profile.speciality,
+        specialityKind = profile.specialityKind,
+    )
+
+    private fun ProfileUiState.withIdentity(profile: EditableProfile) = copy(
+        name = profile.name,
+        avatarUrl = profile.avatarUrl,
+        bannerUrl = profile.bannerUrl,
+        speciality = profile.speciality,
+        specialityKind = profile.specialityKind.takeIf { profile.speciality != null },
+    )
 
     private fun signOut() {
         if (_uiState.value.isSigningOut) return

@@ -28,6 +28,17 @@ internal class FakeLocalDataSource : LocalDataSource {
         if (url.isNullOrBlank()) values.remove("avatarUrl") else values["avatarUrl"] = url
     }
 
+    override fun getUserBannerUrl(): String? = values["bannerUrl"]
+    override fun getUserSpeciality(): String? = values["speciality"]
+    override fun getUserSpecialityKind(): String? = values["specialityKind"]
+
+    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?) {
+        fun put(key: String, value: String?) { if (value.isNullOrBlank()) values.remove(key) else values[key] = value }
+        put("bannerUrl", bannerUrl)
+        put("speciality", speciality)
+        put("specialityKind", specialityKind.takeUnless { speciality.isNullOrBlank() })
+    }
+
     override fun saveUserSession(
         userId: String,
         name: String,

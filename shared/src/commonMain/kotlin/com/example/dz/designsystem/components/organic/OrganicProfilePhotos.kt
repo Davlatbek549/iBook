@@ -65,6 +65,11 @@ fun OrganicProfilePhotos(
     /** The line beside the photo, under the banner. */
     hint: String? = null,
     enabled: Boolean = true,
+    /**
+     * False on Profile, where the block shows who the reader is rather than offering to change
+     * it: the camera button and the photo's badge are left off, and taps go where the caller says.
+     */
+    editable: Boolean = true,
 ) {
     val bannerShape = RoundedCornerShape(OrganicShape.radiusLg)
     BoxWithConstraints(modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
@@ -84,11 +89,13 @@ fun OrganicProfilePhotos(
                 } else {
                     EmptyBanner(label = emptyBannerLabel)
                 }
-                CameraButton(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                    enabled = enabled,
-                    onClick = onBannerClick,
-                )
+                if (editable) {
+                    CameraButton(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        enabled = enabled,
+                        onClick = onBannerClick,
+                    )
+                }
             }
 
             Box(
@@ -114,17 +121,19 @@ fun OrganicProfilePhotos(
                     }
                 }
                 // The badge says "this changes", so it is drawn on the photo whichever state it is in.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-2).dp, y = (-4).dp)
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(OrganicColors.accent)
-                        .border(3.dp, OrganicColors.bg, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(OrganicIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp), tint = OrganicColors.neutral100)
+                if (editable) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-2).dp, y = (-4).dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(OrganicColors.accent)
+                            .border(3.dp, OrganicColors.bg, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(OrganicIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp), tint = OrganicColors.neutral100)
+                    }
                 }
             }
 

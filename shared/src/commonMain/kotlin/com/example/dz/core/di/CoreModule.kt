@@ -329,7 +329,7 @@ val coreModule = module {
     factory { PaymentSuccessViewModel(get()) }
     factory { PaymentFailedViewModel() }
 
-    factory { ProfileViewModel(get(), get(), get(), get()) }
+    factory { ProfileViewModel(get(), get(), get(), get(), get()) }
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { SettingsViewModel(get(), get(), get(), get()) }
 
