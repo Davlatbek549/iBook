@@ -42,6 +42,7 @@ class ProfileViewModel(
             ProfileEvent.MembershipClicked -> emitEffect(ProfileEffect.NavigateToMembership)
             ProfileEvent.NotificationsClicked -> emitEffect(ProfileEffect.NavigateToNotifications)
             ProfileEvent.SignOutClicked -> signOut()
+            ProfileEvent.Resumed -> refreshIdentity()
         }
     }
 
@@ -66,6 +67,7 @@ class ProfileViewModel(
                 _uiState.update {
                     it.copy(
                         name = profile?.user?.name.orEmpty(),
+                        avatarUrl = profile?.user?.avatarUrl,
                         booksOwned = profile?.booksRead ?: 0,
                         membershipLabel = profile?.membershipPlan?.title ?: "Free plan",
                         // A stale streak or a quiet friends row is not worth an error banner over
@@ -77,6 +79,17 @@ class ProfileViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * The name and photo only, from the session on this device. Profile stays alive under Settings
+     * and Edit Profile, so without this it would come back showing what it loaded first.
+     */
+    private fun refreshIdentity() {
+        viewModelScope.launch {
+            val user = (getProfile() as? AppResult.Success)?.data?.user ?: return@launch
+            _uiState.update { it.copy(name = user.name, avatarUrl = user.avatarUrl) }
         }
     }
 

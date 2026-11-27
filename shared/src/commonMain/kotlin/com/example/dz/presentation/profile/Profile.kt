@@ -88,7 +88,7 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OrganicAvatar(name = uiState.name, size = 64.dp, fontSize = 24.sp)
+                    OrganicAvatar(name = uiState.name, size = 64.dp, fontSize = 24.sp, photo = uiState.avatarUrl)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -138,6 +138,7 @@ fun ProfileScreen(
                         uiState.friends.forEachIndexed { index, friend ->
                             FriendTile(
                                 name = friend.name,
+                                photo = friend.avatarUrl,
                                 tint = friendTints[index % friendTints.size],
                                 onClick = { onEvent(ProfileEvent.FriendsClicked) },
                             )
@@ -255,6 +256,7 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
 @Composable
 private fun FriendTile(
     name: String,
+    photo: String?,
     tint: Color,
     onClick: () -> Unit,
 ) {
@@ -265,7 +267,8 @@ private fun FriendTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(tint))
+        // A plain tint, as drawn, until the friend has a photo; the name is right underneath.
+        OrganicAvatar(name = "", size = 56.dp, background = tint, photo = photo)
         Text(
             text = name,
             fontFamily = organicBodyFontFamily(),

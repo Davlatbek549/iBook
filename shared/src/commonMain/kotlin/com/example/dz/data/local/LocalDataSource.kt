@@ -10,6 +10,14 @@ interface LocalDataSource {
     fun getUserEmail(): String?
     fun getUserName(): String?
 
+    /**
+     * The signed-in account's profile photo, or `null`. Kept beside the name so Home, Profile and
+     * Settings can show it without asking the server. Set apart from [saveUserSession] because
+     * the places that change the name and the places that learn the photo are not the same.
+     */
+    fun getUserAvatarUrl(): String?
+    fun setUserAvatarUrl(url: String?)
+
     /** Whether the stored session belongs to an account that has proved its address. */
     fun isEmailVerified(): Boolean
 

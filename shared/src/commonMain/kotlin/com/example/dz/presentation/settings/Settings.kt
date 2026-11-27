@@ -1,5 +1,6 @@
 package com.example.dz.presentation.settings
 
+import com.example.dz.designsystem.components.organic.OrganicAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -333,18 +334,14 @@ private fun IdentityCard(uiState: SettingsUiState, onEdit: () -> Unit) {
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                modifier = Modifier.size(50.dp).clip(CircleShape).background(OrganicColors.accent),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = uiState.avatarInitial,
-                    fontFamily = organicHeadingFontFamily(),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 22.sp,
-                    color = Color.White
-                )
-            }
+            OrganicAvatar(
+                name = uiState.avatarInitial,
+                size = 50.dp,
+                background = OrganicColors.accent,
+                textColor = Color.White,
+                fontSize = 22.sp,
+                photo = uiState.avatarUrl,
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = uiState.name,

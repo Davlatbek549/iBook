@@ -22,6 +22,12 @@ internal class FakeLocalDataSource : LocalDataSource {
     override fun getUserEmail(): String? = values["email"]
     override fun getUserName(): String? = values["name"]
 
+    override fun getUserAvatarUrl(): String? = values["avatarUrl"]
+
+    override fun setUserAvatarUrl(url: String?) {
+        if (url.isNullOrBlank()) values.remove("avatarUrl") else values["avatarUrl"] = url
+    }
+
     override fun saveUserSession(
         userId: String,
         name: String,

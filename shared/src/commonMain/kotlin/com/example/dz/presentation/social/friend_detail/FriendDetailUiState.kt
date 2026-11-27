@@ -5,6 +5,7 @@ import com.example.dz.domain.model.Friend
 data class FriendDetailUiState(
     val friendId: String = "",
     val name: String = "",
+    val avatarUrl: String? = null,
     val isOnline: Boolean = false,
     val currentBookTitle: String? = null,
     val currentBookAuthor: String? = null,
@@ -27,6 +28,7 @@ fun Friend.toFriendDetailUiState(): FriendDetailUiState =
     FriendDetailUiState(
         friendId = id,
         name = name,
+        avatarUrl = avatarUrl,
         isOnline = isOnline,
         currentBookTitle = currentBook?.title,
         currentBookAuthor = currentBook?.authors?.firstOrNull()?.name,

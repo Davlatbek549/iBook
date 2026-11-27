@@ -8,6 +8,7 @@ private object Keys {
     const val USER_ID = "user_id"
     const val USER_EMAIL = "user_email"
     const val USER_NAME = "user_name"
+    const val USER_AVATAR_URL = "user_avatar_url"
     const val EMAIL_VERIFIED = "email_verified"
     const val LOGGED_IN = "is_logged_in"
     const val ONBOARDING_COMPLETED = "onboarding_completed"
@@ -55,6 +56,12 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
 
     override fun getUserName(): String? = settings.getStringOrNull(Keys.USER_NAME)
 
+    override fun getUserAvatarUrl(): String? = settings.getStringOrNull(Keys.USER_AVATAR_URL)
+
+    override fun setUserAvatarUrl(url: String?) {
+        if (url.isNullOrBlank()) settings.remove(Keys.USER_AVATAR_URL) else settings.putString(Keys.USER_AVATAR_URL, url)
+    }
+
     override fun saveUserSession(
         userId: String,
         name: String,
@@ -86,6 +93,7 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
         settings.remove(Keys.USER_EMAIL)
         settings.remove(Keys.EMAIL_VERIFIED)
         settings.remove(Keys.USER_NAME)
+        settings.remove(Keys.USER_AVATAR_URL)
         settings.putBoolean(Keys.LOGGED_IN, false)
     }
 

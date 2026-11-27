@@ -73,6 +73,7 @@ class SettingsViewModel(
                 is AppResult.Success -> _uiState.update {
                     it.copy(
                         name = result.data.user.name,
+                        avatarUrl = result.data.user.avatarUrl,
                         email = result.data.user.email.orEmpty(),
                         membershipLabel = result.data.membershipPlan?.title ?: "Free plan",
                         useSerif = prefs.useSerif,

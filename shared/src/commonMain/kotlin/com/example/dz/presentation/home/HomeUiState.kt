@@ -23,6 +23,8 @@ data class HomeUiState(
     val goal: ReadingGoal? = null,
     /** Greeted by name. Null until the profile call lands, and the greeting stands alone. */
     val userName: String? = null,
+    /** The reader's own profile photo, for the greeting avatar. */
+    val userAvatarUrl: String? = null,
     /** Which greeting to use. Re-read when Home resumes, so it does not sit on the wrong one. */
     val greeting: TimeOfDay = TimeOfDay.MORNING,
     /** Null while unknown or when nobody is reading — the card is hidden rather than showing zero. */

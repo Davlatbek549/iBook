@@ -366,13 +366,18 @@ fun OrganicCoverCard(
 }
 
 /**
- * An initial circle. No photography anywhere in the design — avatars are the first letter of a name
- * in the display face on an accent-200 ground.
+ * A person's circle: their profile photo when they have one, otherwise the first letter of their
+ * name in the display face on an accent-200 ground.
+ *
+ * The letter is drawn under the photo, not instead of it, so it shows while the photo loads and
+ * stays if the photo cannot be fetched — a slow network never leaves an empty circle.
  */
 @Composable
 fun OrganicAvatar(
     name: String,
     modifier: Modifier = Modifier,
+    /** A URL, or anything else Coil loads. `null` shows the initial only. */
+    photo: Any? = null,
     size: Dp = 46.dp,
     background: Color = OrganicColors.accent200,
     textColor: Color = OrganicColors.accent800,
@@ -400,6 +405,9 @@ fun OrganicAvatar(
             fontSize = fontSize,
             color = textColor
         )
+        if (photo != null) {
+            OrganicWashedImage(model = photo, modifier = Modifier.matchParentSize())
+        }
     }
 }
 

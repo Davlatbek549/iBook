@@ -1,5 +1,6 @@
 package com.example.dz.presentation.social.friend_detail
 
+import com.example.dz.designsystem.components.organic.OrganicAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -234,18 +235,14 @@ private fun FriendHeader(uiState: FriendDetailUiState, onEvent: (FriendDetailEve
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier.size(76.dp).clip(CircleShape).background(OrganicColors.accent2_700),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = uiState.avatarInitial,
-                    fontFamily = organicHeadingFontFamily(),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 32.sp,
-                    color = Color.White
-                )
-            }
+            OrganicAvatar(
+                name = uiState.avatarInitial,
+                size = 76.dp,
+                background = OrganicColors.accent2_700,
+                textColor = Color.White,
+                fontSize = 32.sp,
+                photo = uiState.avatarUrl,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = uiState.name,

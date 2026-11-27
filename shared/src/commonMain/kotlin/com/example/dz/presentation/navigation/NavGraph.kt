@@ -97,6 +97,7 @@ import com.example.dz.presentation.premium_membership.PremiumMembershipEffect
 import com.example.dz.presentation.premium_membership.PremiumMembershipScreen
 import com.example.dz.presentation.premium_membership.PremiumMembershipViewModel
 import com.example.dz.presentation.profile.ProfileEffect
+import com.example.dz.presentation.profile.ProfileEvent
 import com.example.dz.presentation.profile.ProfileScreen
 import com.example.dz.presentation.profile.ProfileViewModel
 import com.example.dz.presentation.payment.purchase_confirmation.PurchaseConfirmationEffect
@@ -607,6 +608,11 @@ fun DZNavGraph() {
                             }
                         }
                     }
+                }
+
+                LifecycleResumeEffect(profileViewModel) {
+                    profileViewModel.onEvent(ProfileEvent.Resumed)
+                    onPauseOrDispose { }
                 }
 
                 ProfileScreen(

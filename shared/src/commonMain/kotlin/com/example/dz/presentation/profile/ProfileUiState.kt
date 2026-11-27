@@ -5,6 +5,7 @@ import com.example.dz.domain.model.ReadingGoal
 
 data class ProfileUiState(
     val name: String = "",
+    val avatarUrl: String? = null,
     val booksOwned: Int = 0,
     val readingGoal: ReadingGoal? = null,
     val friends: List<ProfileFriendUi> = emptyList(),
@@ -26,6 +27,6 @@ data class ProfileUiState(
     val hoursReadThisWeek: Int get() = readingGoal?.week.orEmpty().sumOf { it.minutes } / 60
 }
 
-data class ProfileFriendUi(val id: String, val name: String)
+data class ProfileFriendUi(val id: String, val name: String, val avatarUrl: String? = null)
 
-fun Friend.toProfileFriendUi(): ProfileFriendUi = ProfileFriendUi(id = id, name = name)
+fun Friend.toProfileFriendUi(): ProfileFriendUi = ProfileFriendUi(id = id, name = name, avatarUrl = avatarUrl)

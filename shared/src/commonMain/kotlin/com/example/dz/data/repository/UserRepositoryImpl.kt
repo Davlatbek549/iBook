@@ -15,7 +15,7 @@ class UserRepositoryImpl(private val local: LocalDataSource) : UserRepository {
         val email = local.getUserEmail()
 
         val profile = UserProfile(
-            user = User(id = userId, name = name, email = email),
+            user = User(id = userId, name = name, email = email, avatarUrl = local.getUserAvatarUrl()),
             booksRead = local.getSetting(KEY_BOOKS_READ, "0").toIntOrNull() ?: 0,
             friendsCount = local.getSetting(KEY_FRIENDS_COUNT, "0").toIntOrNull() ?: 0,
             collectionsCount = local.getSetting(KEY_COLLECTIONS_COUNT, "0").toIntOrNull() ?: 0,

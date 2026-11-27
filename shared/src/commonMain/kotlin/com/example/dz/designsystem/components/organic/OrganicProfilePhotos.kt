@@ -80,7 +80,7 @@ fun OrganicProfilePhotos(
                     .semantics { contentDescription = bannerDescription },
             ) {
                 if (banner != null) {
-                    WashedImage(model = banner, modifier = Modifier.fillMaxSize())
+                    OrganicWashedImage(model = banner, modifier = Modifier.fillMaxSize())
                 } else {
                     EmptyBanner(label = emptyBannerLabel)
                 }
@@ -108,7 +108,7 @@ fun OrganicProfilePhotos(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (photo != null) {
-                        WashedImage(model = photo, modifier = Modifier.fillMaxSize())
+                        OrganicWashedImage(model = photo, modifier = Modifier.fillMaxSize())
                     } else {
                         OrganicAvatar(name = name, size = 96.dp, fontSize = 38.sp)
                     }
@@ -193,10 +193,11 @@ private fun EmptyBanner(label: String?) {
 
 /**
  * A photograph given the system's "washed" treatment — desaturated and lifted so it sits back
- * into the warm page rather than on top of it.
+ * into the warm page rather than on top of it. Every photo of a person in the app goes through
+ * this, so a profile photo looks the same in Edit Profile as on Home, Profile and Settings.
  */
 @Composable
-private fun WashedImage(model: Any, modifier: Modifier = Modifier) {
+fun OrganicWashedImage(model: Any, modifier: Modifier = Modifier) {
     AsyncImage(
         model = model,
         contentDescription = null,

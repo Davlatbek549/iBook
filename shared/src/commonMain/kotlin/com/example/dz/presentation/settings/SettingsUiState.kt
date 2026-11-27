@@ -4,6 +4,7 @@ import com.example.dz.domain.model.PageTheme
 
 data class SettingsUiState(
     val name: String = "",
+    val avatarUrl: String? = null,
     val email: String = "",
     val membershipLabel: String = "Free plan",
     val useSerif: Boolean = false,
@@ -28,6 +29,6 @@ data class SettingsUiState(
     /** Just back from a saved Edit Profile: show "Profile updated" over the list. */
     val showProfileUpdated: Boolean = false,
 ) {
-    /** The header avatar's letter, standing in for a photo. */
+    /** The header avatar's letter, shown when there is no photo, and under it while it loads. */
     val avatarInitial: String get() = name.trim().firstOrNull()?.uppercase() ?: "?"
 }
