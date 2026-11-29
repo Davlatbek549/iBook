@@ -3,6 +3,8 @@ package com.example.dz.data.repository
 import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.data.local.LocalDataSource
+import com.example.dz.domain.model.ProfileVisibility
+import com.example.dz.domain.model.SpecialityKind
 import com.example.dz.domain.model.User
 import com.example.dz.domain.model.UserProfile
 import com.example.dz.domain.repository.UserRepository
@@ -15,11 +17,19 @@ class UserRepositoryImpl(private val local: LocalDataSource) : UserRepository {
         val email = local.getUserEmail()
 
         val profile = UserProfile(
-            user = User(id = userId, name = name, email = email),
+            user = User(id = userId, name = name, email = email, avatarUrl = local.getUserAvatarUrl()),
             booksRead = local.getSetting(KEY_BOOKS_READ, "0").toIntOrNull() ?: 0,
             friendsCount = local.getSetting(KEY_FRIENDS_COUNT, "0").toIntOrNull() ?: 0,
             collectionsCount = local.getSetting(KEY_COLLECTIONS_COUNT, "0").toIntOrNull() ?: 0,
-            currentGoalMinutes = local.getSetting(KEY_GOAL_MINUTES, "30").toIntOrNull() ?: 30
+            currentGoalMinutes = local.getSetting(KEY_GOAL_MINUTES, "30").toIntOrNull() ?: 30,
+            bannerUrl = local.getUserBannerUrl(),
+            speciality = local.getUserSpeciality(),
+            specialityKind = local.getUserSpecialityKind()?.let { kind ->
+                SpecialityKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }
+            },
+            visibility = local.getUserProfileVisibility()?.let { stored ->
+                ProfileVisibility.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) }
+            },
         )
         return AppResult.Success(profile)
     }

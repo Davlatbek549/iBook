@@ -65,6 +65,11 @@ fun OrganicProfilePhotos(
     /** The line beside the photo, under the banner. */
     hint: String? = null,
     enabled: Boolean = true,
+    /**
+     * False on Profile, where the block shows who the reader is rather than offering to change
+     * it: the camera button and the photo's badge are left off, and taps go where the caller says.
+     */
+    editable: Boolean = true,
 ) {
     val bannerShape = RoundedCornerShape(OrganicShape.radiusLg)
     BoxWithConstraints(modifier = modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.5f)) {
@@ -80,15 +85,17 @@ fun OrganicProfilePhotos(
                     .semantics { contentDescription = bannerDescription },
             ) {
                 if (banner != null) {
-                    WashedImage(model = banner, modifier = Modifier.fillMaxSize())
+                    OrganicWashedImage(model = banner, modifier = Modifier.fillMaxSize())
                 } else {
                     EmptyBanner(label = emptyBannerLabel)
                 }
-                CameraButton(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                    enabled = enabled,
-                    onClick = onBannerClick,
-                )
+                if (editable) {
+                    CameraButton(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        enabled = enabled,
+                        onClick = onBannerClick,
+                    )
+                }
             }
 
             Box(
@@ -108,23 +115,25 @@ fun OrganicProfilePhotos(
                     contentAlignment = Alignment.Center,
                 ) {
                     if (photo != null) {
-                        WashedImage(model = photo, modifier = Modifier.fillMaxSize())
+                        OrganicWashedImage(model = photo, modifier = Modifier.fillMaxSize())
                     } else {
                         OrganicAvatar(name = name, size = 96.dp, fontSize = 38.sp)
                     }
                 }
                 // The badge says "this changes", so it is drawn on the photo whichever state it is in.
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-2).dp, y = (-4).dp)
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(OrganicColors.accent)
-                        .border(3.dp, OrganicColors.bg, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(OrganicIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp), tint = OrganicColors.neutral100)
+                if (editable) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-2).dp, y = (-4).dp)
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(OrganicColors.accent)
+                            .border(3.dp, OrganicColors.bg, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(OrganicIcons.Camera, contentDescription = null, modifier = Modifier.size(15.dp), tint = OrganicColors.neutral100)
+                    }
                 }
             }
 
@@ -193,10 +202,11 @@ private fun EmptyBanner(label: String?) {
 
 /**
  * A photograph given the system's "washed" treatment — desaturated and lifted so it sits back
- * into the warm page rather than on top of it.
+ * into the warm page rather than on top of it. Every photo of a person in the app goes through
+ * this, so a profile photo looks the same in Edit Profile as on Home, Profile and Settings.
  */
 @Composable
-private fun WashedImage(model: Any, modifier: Modifier = Modifier) {
+fun OrganicWashedImage(model: Any, modifier: Modifier = Modifier) {
     AsyncImage(
         model = model,
         contentDescription = null,

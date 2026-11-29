@@ -6,5 +6,10 @@ data class UserProfile(
     val friendsCount: Int = 0,
     val collectionsCount: Int = 0,
     val currentGoalMinutes: Int? = null,
-    val membershipPlan: MembershipPlan? = null
+    val membershipPlan: MembershipPlan? = null,
+    /** From the last profile the server sent; `null` until one has been read on this device. */
+    val bannerUrl: String? = null,
+    val speciality: String? = null,
+    val specialityKind: SpecialityKind? = null,
+    val visibility: ProfileVisibility? = null,
 )

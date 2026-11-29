@@ -215,6 +215,7 @@ private fun FriendRow(
             background = organicIdentityTint(friend.id),
             textColor = Color.White,
             fontSize = 18.sp,
+            photo = friend.avatarUrl,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(

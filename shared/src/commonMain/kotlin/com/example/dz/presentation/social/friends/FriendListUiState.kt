@@ -21,8 +21,9 @@ data class FriendListUiState(
 data class FriendRowUi(
     val id: String,
     val name: String,
-    val currentBookTitle: String?
+    val currentBookTitle: String?,
+    val avatarUrl: String? = null,
 )
 
 fun Friend.toFriendRowUi(): FriendRowUi =
-    FriendRowUi(id = id, name = name, currentBookTitle = currentBook?.title)
+    FriendRowUi(id = id, name = name, currentBookTitle = currentBook?.title, avatarUrl = avatarUrl)

@@ -357,6 +357,8 @@ fun OrganicPersonRow(
     subtitle: String? = null,
     trailingLabel: String? = null,
     avatarBackground: Color = OrganicColors.accent2_600,
+    /** Their profile photo, when they have one. */
+    photo: Any? = null,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -378,6 +380,7 @@ fun OrganicPersonRow(
             size = 46.dp,
             background = avatarBackground,
             textColor = Color.White,
+            photo = photo,
         )
         Column(
             modifier = Modifier.weight(1f),

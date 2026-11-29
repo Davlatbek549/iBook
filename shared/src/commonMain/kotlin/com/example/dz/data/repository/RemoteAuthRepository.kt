@@ -123,6 +123,7 @@ class RemoteAuthRepository(
                 refreshToken = data.refreshToken,
                 emailVerified = data.user.emailVerified
             )
+            local.setUserAvatarUrl(data.user.avatarUrl)
             AppResult.Success(data.user.toDomain())
         }
         is AppResult.Error -> this

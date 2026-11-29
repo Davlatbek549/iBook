@@ -135,6 +135,9 @@ private class SessionRefresher(
         }
 
         local.saveTokens(session.token, session.refreshToken)
+        // The refresh answer carries the user too. Taking the photo from it keeps a session that
+        // predates this field, or a photo changed on another device, from staying out of date.
+        local.setUserAvatarUrl(session.user.avatarUrl)
         session.token
     }
 

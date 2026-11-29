@@ -1,5 +1,10 @@
 package com.example.dz.presentation.profile
 
+import dz.shared.generated.resources.profile_photo_description
+import dz.shared.generated.resources.profile_banner_description
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.dz.domain.model.SpecialityKind
+import com.example.dz.designsystem.components.organic.OrganicProfilePhotos
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -81,18 +86,27 @@ fun ProfileScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item(key = "identity") {
-                Row(
+                // The banner and photo block from Edit Profile, without its camera buttons: the
+                // design reuses it here, with the speciality as one optional line under the name.
+                // The whole header still opens Settings, as the plain avatar row did.
+                val openSettings = { onEvent(ProfileEvent.SettingsClicked) }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button) { onEvent(ProfileEvent.SettingsClicked) },
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable(role = Role.Button, onClick = openSettings),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    OrganicAvatar(name = uiState.name, size = 64.dp, fontSize = 24.sp)
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
+                    OrganicProfilePhotos(
+                        name = uiState.name,
+                        banner = uiState.bannerUrl,
+                        photo = uiState.avatarUrl,
+                        onBannerClick = openSettings,
+                        onPhotoClick = openSettings,
+                        bannerDescription = stringResource(Res.string.profile_banner_description),
+                        photoDescription = stringResource(Res.string.profile_photo_description),
+                        editable = false,
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = uiState.name,
                             fontFamily = organicHeadingFontFamily(),
@@ -101,6 +115,9 @@ fun ProfileScreen(
                             lineHeight = 24.2.sp,
                             color = OrganicColors.text
                         )
+                        uiState.speciality?.let { speciality ->
+                            SpecialityLine(text = speciality, kind = uiState.specialityKind)
+                        }
                         Text(
                             text = stringResource(Res.string.library_book_count, uiState.booksOwned),
                             fontFamily = organicBodyFontFamily(),
@@ -138,6 +155,7 @@ fun ProfileScreen(
                         uiState.friends.forEachIndexed { index, friend ->
                             FriendTile(
                                 name = friend.name,
+                                photo = friend.avatarUrl,
                                 tint = friendTints[index % friendTints.size],
                                 onClick = { onEvent(ProfileEvent.FriendsClicked) },
                             )
@@ -255,6 +273,7 @@ private fun StatCard(value: String, label: String, modifier: Modifier = Modifier
 @Composable
 private fun FriendTile(
     name: String,
+    photo: String?,
     tint: Color,
     onClick: () -> Unit,
 ) {
@@ -265,7 +284,8 @@ private fun FriendTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(tint))
+        // A plain tint, as drawn, until the friend has a photo; the name is right underneath.
+        OrganicAvatar(name = "", size = 56.dp, background = tint, photo = photo)
         Text(
             text = name,
             fontFamily = organicBodyFontFamily(),
@@ -380,4 +400,26 @@ private val friendTints: List<Color> = listOf(
 @Composable
 private fun ProfileScreenPreview() {
     ProfileScreen()
+}
+
+/** "Book editor at a small press", after the same briefcase or cap Edit Profile's Work · Study uses. */
+@Composable
+private fun SpecialityLine(text: String, kind: SpecialityKind?) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            imageVector = if (kind == SpecialityKind.Study) OrganicIcons.GraduationCap else OrganicIcons.Briefcase,
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = OrganicColors.accent700,
+        )
+        Text(
+            text = text,
+            fontFamily = organicBodyFontFamily(),
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            color = OrganicColors.neutral800,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

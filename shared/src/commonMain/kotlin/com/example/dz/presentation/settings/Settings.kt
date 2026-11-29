@@ -1,5 +1,6 @@
 package com.example.dz.presentation.settings
 
+import com.example.dz.designsystem.components.organic.OrganicAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +41,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.dz.designsystem.components.icons.OrganicIcons
 import com.example.dz.domain.model.PageTheme
+import com.example.dz.domain.model.ProfileVisibility
 import com.example.dz.designsystem.components.organic.ORGANIC_GUTTER
 import com.example.dz.designsystem.components.organic.ORGANIC_TAB_BAR_CLEARANCE
 import com.example.dz.designsystem.components.organic.OrganicButton
@@ -81,6 +83,7 @@ import dz.shared.generated.resources.set_keep_screen_awake_sub
 import dz.shared.generated.resources.set_notifications
 import dz.shared.generated.resources.set_privacy_kicker
 import dz.shared.generated.resources.set_reading
+import dz.shared.generated.resources.set_shelves_anyone
 import dz.shared.generated.resources.set_shelves_friends_only
 import dz.shared.generated.resources.set_shelves_privacy
 import dz.shared.generated.resources.set_sign_out
@@ -227,7 +230,11 @@ fun SettingsScreen(
                     SettingsChevronRow(
                         icon = OrganicIcons.Lock,
                         label = stringResource(Res.string.set_shelves_privacy),
-                        value = stringResource(Res.string.set_shelves_friends_only),
+                        value = when (uiState.profileVisibility) {
+                            ProfileVisibility.Open -> stringResource(Res.string.set_shelves_anyone)
+                            ProfileVisibility.Private -> stringResource(Res.string.set_shelves_friends_only)
+                            null -> null
+                        },
                         onClick = { onEvent(SettingsEvent.ShelvesPrivacyClicked) },
                     )
                 }
@@ -333,18 +340,14 @@ private fun IdentityCard(uiState: SettingsUiState, onEdit: () -> Unit) {
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(
-                modifier = Modifier.size(50.dp).clip(CircleShape).background(OrganicColors.accent),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = uiState.avatarInitial,
-                    fontFamily = organicHeadingFontFamily(),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 22.sp,
-                    color = Color.White
-                )
-            }
+            OrganicAvatar(
+                name = uiState.avatarInitial,
+                size = 50.dp,
+                background = OrganicColors.accent,
+                textColor = Color.White,
+                fontSize = 22.sp,
+                photo = uiState.avatarUrl,
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = uiState.name,

@@ -8,4 +8,7 @@ sealed interface ProfileEvent {
     data object MembershipClicked : ProfileEvent
     data object NotificationsClicked : ProfileEvent
     data object SignOutClicked : ProfileEvent
+
+    /** Back on screen, perhaps from Edit Profile with a new name or photo. */
+    data object Resumed : ProfileEvent
 }

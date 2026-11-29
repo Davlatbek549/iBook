@@ -147,4 +147,19 @@ class SessionRefreshTest {
         assertEquals(1, server.refreshCalls, "the refresh token is rotated on use and must be spent once")
         assertEquals(5, server.protectedCalls)
     }
+
+    @Test
+    fun `a refresh picks up the photo the server now has`() = runBlocking {
+        val local = signedInLocal()
+        val photo = "https://example.com/files/avatars/new.jpg"
+        val server = StubServer(jsonHeaders) {
+            HttpStatusCode.OK to refreshedSession("fresh-token", "refresh-2").replace("\"avatarUrl\":null", "\"avatarUrl\":\"$photo\"")
+        }
+        val client = createAuthHttpClient(local, ApiConfig(), server.engine())
+
+        client.get("$baseUrl/library/books")
+
+        // A session from before photos were stored, or a photo changed on another device, catches up.
+        assertEquals(photo, local.getUserAvatarUrl())
+    }
 }

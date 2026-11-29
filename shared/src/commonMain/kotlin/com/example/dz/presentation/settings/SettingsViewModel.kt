@@ -7,6 +7,9 @@ import com.example.dz.core.result.AppResult
 import com.example.dz.domain.repository.ReaderPreferencesRepository
 import com.example.dz.domain.usecase.account.DeleteAccountUseCase
 import com.example.dz.domain.usecase.auth.LogoutUseCase
+import com.example.dz.domain.model.EditableProfile
+import com.example.dz.domain.model.UserProfile
+import com.example.dz.domain.usecase.user.GetEditableProfileUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.presentation.mvi.toPresentationMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -21,6 +24,7 @@ class SettingsViewModel(
     private val readerPreferences: ReaderPreferencesRepository,
     private val logout: LogoutUseCase,
     private val deleteAccount: DeleteAccountUseCase,
+    private val getEditableProfile: GetEditableProfileUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SettingsUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
@@ -29,13 +33,20 @@ class SettingsViewModel(
     val effects = _effects.asSharedFlow()
 
     init {
-        load()
+        // The server is asked after the session has been shown, never alongside it, so its answer
+        // is always the last word and the session's older values cannot land on top of it.
+        viewModelScope.launch {
+            showSession()
+            refreshFromServer()
+        }
     }
 
     fun onEvent(event: SettingsEvent) {
         when (event) {
             SettingsEvent.BackClicked -> emitEffect(SettingsEffect.NavigateBack)
-            SettingsEvent.EditProfileClicked -> emitEffect(SettingsEffect.NavigateToEditProfile)
+            // Who sees the shelves is the profile's Open or Private, which lives in Edit Profile.
+            SettingsEvent.EditProfileClicked,
+            SettingsEvent.ShelvesPrivacyClicked -> emitEffect(SettingsEffect.NavigateToEditProfile)
             SettingsEvent.SignOutClicked -> signOut()
             SettingsEvent.DeleteAccountClicked -> _uiState.update {
                 if (it.isSigningOut) it
@@ -51,47 +62,67 @@ class SettingsViewModel(
             is SettingsEvent.DailyGoalNudgeToggled -> _uiState.update { it.copy(isDailyGoalNudgeEnabled = event.enabled) }
             is SettingsEvent.FriendActivityToggled -> _uiState.update { it.copy(isFriendActivityEnabled = event.enabled) }
             is SettingsEvent.StoreOffersToggled -> _uiState.update { it.copy(isStoreOffersEnabled = event.enabled) }
+            // The save has already written what changed to the session, so that is all to read.
             SettingsEvent.ProfileUpdated -> {
                 _uiState.update { it.copy(showProfileUpdated = true) }
-                load()
+                viewModelScope.launch { showSession() }
             }
             SettingsEvent.ProfileUpdatedShown -> _uiState.update { it.copy(showProfileUpdated = false) }
             SettingsEvent.TypeAndThemeClicked,
             SettingsEvent.DownloadsClicked,
-            SettingsEvent.ShelvesPrivacyClicked,
             SettingsEvent.HelpClicked,
             SettingsEvent.TermsClicked -> Unit
         }
     }
 
-    private fun load() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            // Device-side and synchronous — no reason to wait for the profile round trip first.
-            val prefs = readerPreferences.get()
-            when (val result = getProfile()) {
-                is AppResult.Success -> _uiState.update {
-                    it.copy(
-                        name = result.data.user.name,
-                        email = result.data.user.email.orEmpty(),
-                        membershipLabel = result.data.membershipPlan?.title ?: "Free plan",
-                        useSerif = prefs.useSerif,
-                        pageTheme = prefs.pageTheme,
-                        isLoading = false,
-                        errorMessage = null
-                    )
-                }
-                is AppResult.Error -> _uiState.update {
-                    it.copy(
-                        useSerif = prefs.useSerif,
-                        pageTheme = prefs.pageTheme,
-                        isLoading = false,
-                        errorMessage = result.error.toPresentationMessage()
-                    )
-                }
+    /** What this device already knows: the session and the reader preferences. Instant. */
+    private suspend fun showSession() {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        val prefs = readerPreferences.get()
+        when (val result = getProfile()) {
+            is AppResult.Success -> _uiState.update {
+                it.withIdentity(result.data).copy(
+                    membershipLabel = result.data.membershipPlan?.title ?: "Free plan",
+                    useSerif = prefs.useSerif,
+                    pageTheme = prefs.pageTheme,
+                    isLoading = false,
+                    errorMessage = null
+                )
+            }
+            is AppResult.Error -> _uiState.update {
+                it.copy(
+                    useSerif = prefs.useSerif,
+                    pageTheme = prefs.pageTheme,
+                    isLoading = false,
+                    errorMessage = result.error.toPresentationMessage()
+                )
             }
         }
     }
+
+    /**
+     * Sign-in does not send the profile's visibility, so this is how it first arrives, along with
+     * any name, photo or address changed on another device. Reading the profile also writes it to
+     * the session for next time. A failure is quiet: the screen keeps what the session had.
+     */
+    private suspend fun refreshFromServer() {
+        val profile = (getEditableProfile() as? AppResult.Success)?.data ?: return
+        _uiState.update { it.withIdentity(profile) }
+    }
+
+    private fun SettingsUiState.withIdentity(profile: UserProfile) = copy(
+        name = profile.user.name,
+        avatarUrl = profile.user.avatarUrl,
+        email = profile.user.email.orEmpty(),
+        profileVisibility = profile.visibility,
+    )
+
+    private fun SettingsUiState.withIdentity(profile: EditableProfile) = copy(
+        name = profile.name,
+        avatarUrl = profile.avatarUrl,
+        email = profile.email ?: email,
+        profileVisibility = profile.visibility,
+    )
 
     /**
      * Revoking the session on the server needs a round trip, so the button is held until it

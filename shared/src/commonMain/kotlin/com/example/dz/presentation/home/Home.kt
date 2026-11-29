@@ -153,6 +153,7 @@ fun HomeScreen(
             item(key = "greeting") {
                 GreetingRow(
                     name = uiState.userName,
+                    photo = uiState.userAvatarUrl,
                     greeting = uiState.greeting,
                     onAvatarClick = onProfileClick,
                     onSearchClick = onSearchClick,
@@ -286,6 +287,7 @@ fun HomeScreen(
                             stringResource(Res.string.home_reading_a_book, it)
                         },
                         avatarBackground = friendAvatarTints[index % friendAvatarTints.size],
+                        photo = friend.avatarUrl,
                         onClick = onPresenceClick,
                     )
                 }
@@ -510,6 +512,7 @@ private fun HomeSkeleton() {
 @Composable
 private fun GreetingRow(
     name: String?,
+    photo: String?,
     greeting: TimeOfDay,
     onAvatarClick: () -> Unit,
     onSearchClick: () -> Unit,
@@ -524,6 +527,7 @@ private fun GreetingRow(
         OrganicAvatar(
             name = name.orEmpty().ifBlank { FALLBACK_INITIAL },
             size = 46.dp,
+            photo = photo,
             onClick = onAvatarClick,
         )
         Column(

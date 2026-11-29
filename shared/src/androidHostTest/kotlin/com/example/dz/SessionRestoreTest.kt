@@ -12,6 +12,7 @@ import com.example.dz.domain.repository.UserRepository
 import com.example.dz.domain.usecase.account.DeleteAccountUseCase
 import com.example.dz.domain.usecase.auth.GetCurrentUserUseCase
 import com.example.dz.domain.usecase.auth.LogoutUseCase
+import com.example.dz.domain.usecase.user.GetEditableProfileUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.presentation.settings.SettingsEffect
 import com.example.dz.presentation.settings.SettingsEvent
@@ -135,6 +136,7 @@ class SessionRestoreTest {
             StubReaderPreferencesRepository,
             LogoutUseCase(repository),
             DeleteAccountUseCase(repository, NothingOnDevice),
+            GetEditableProfileUseCase(FakeProfileRepository()),
         )
 
         viewModel.onEvent(SettingsEvent.SignOutClicked)

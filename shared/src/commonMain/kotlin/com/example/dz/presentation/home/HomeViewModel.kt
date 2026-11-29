@@ -71,7 +71,6 @@ class HomeViewModel(
             coroutineScope {
             val booksAsync = async { getHomeBooks() }
             val continueReadingAsync = async { getContinueReading() }
-            val profileAsync = async { getProfile() }
             val friendsAsync = async { getFriends() }
             val libraryAsync = async { getLibraryBooks() }
             val categoriesAsync = async { getCategories() }
@@ -79,7 +78,6 @@ class HomeViewModel(
 
             val booksResult = booksAsync.await()
             val continueReadingResult = continueReadingAsync.await()
-            val profileResult = profileAsync.await()
             val friendsResult = friendsAsync.await()
             val libraryResult = libraryAsync.await()
             val categoriesResult = categoriesAsync.await()
@@ -97,12 +95,11 @@ class HomeViewModel(
             val shelf = (libraryResult as? AppResult.Success)?.data
                 .orEmpty()
                 .filter { it.progressPercent in 1..99 && it.book.id != continueReading?.book?.id }
-            // Greeted by first name, as the design is: a full name is a heading that truncates
-            // ("Davlatbek Ma…") where a first name fits and reads like a greeting.
-            val userName = (profileResult as? AppResult.Success)?.data?.user?.name
-                ?.trim()
-                ?.substringBefore(' ')
-                ?.takeIf { it.isNotEmpty() }
+            // Read now, after the slow calls, not alongside them: the shelves can take long
+            // enough for the reader to change their photo or name in the meantime, and
+            // [refreshLocal] would have shown the new one, only for this to put the old one back.
+            // It is the session on this device, so reading it here costs nothing.
+            val user = (getProfile() as? AppResult.Success)?.data?.user
 
             // The shelf is the screen; a name or a presence figure that failed to load is a
             // quieter Home, not an error worth putting in front of the reader.
@@ -123,7 +120,8 @@ class HomeViewModel(
                     categories = categories,
                     categoryShelves = categoryShelves,
                     goal = (goalResult as? AppResult.Success)?.data,
-                    userName = userName,
+                    userName = user?.name?.let(::firstNameOf),
+                    userAvatarUrl = user?.avatarUrl,
                     greeting = timeOfDay(currentEpochMillis()),
                     presence = presenceOf(friends),
                     isLoading = false,
@@ -162,6 +160,9 @@ class HomeViewModel(
      */
     private fun refreshLocal() {
         viewModelScope.launch {
+            // Read from the session on this device, so cheap: a name or photo changed in Edit
+            // Profile shows here as soon as Home is back on screen.
+            val user = (getProfile() as? AppResult.Success)?.data?.user
             val continueReading = (getContinueReading() as? AppResult.Success)?.data
             val shelf = (getLibraryBooks() as? AppResult.Success)?.data
                 .orEmpty()
@@ -174,7 +175,9 @@ class HomeViewModel(
                     // Home can sit open across noon or six; the greeting is re-read rather than
                     // left on whichever one was true when the app opened.
                     greeting = timeOfDay(currentEpochMillis()),
-                    goal = (getReadingGoal() as? AppResult.Success)?.data ?: it.goal
+                    goal = (getReadingGoal() as? AppResult.Success)?.data ?: it.goal,
+                    userName = user?.name?.let(::firstNameOf) ?: it.userName,
+                    userAvatarUrl = if (user != null) user.avatarUrl else it.userAvatarUrl,
                 )
             }
         }
@@ -209,3 +212,9 @@ class HomeViewModel(
         const val SHELF_BOOK_COUNT = 10
     }
 }
+
+/**
+ * Greeted by first name, as the design is: a full name is a heading that truncates
+ * ("Davlatbek Ma…") where a first name fits and reads like a greeting.
+ */
+private fun firstNameOf(name: String): String? = name.trim().substringBefore(' ').takeIf { it.isNotEmpty() }
