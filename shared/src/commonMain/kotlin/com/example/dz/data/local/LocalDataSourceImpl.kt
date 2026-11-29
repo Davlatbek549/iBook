@@ -12,6 +12,7 @@ private object Keys {
     const val USER_BANNER_URL = "user_banner_url"
     const val USER_SPECIALITY = "user_speciality"
     const val USER_SPECIALITY_KIND = "user_speciality_kind"
+    const val USER_PROFILE_VISIBILITY = "user_profile_visibility"
     const val EMAIL_VERIFIED = "email_verified"
     const val LOGGED_IN = "is_logged_in"
     const val ONBOARDING_COMPLETED = "onboarding_completed"
@@ -69,11 +70,14 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
 
     override fun getUserSpecialityKind(): String? = settings.getStringOrNull(Keys.USER_SPECIALITY_KIND)
 
-    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?) {
+    override fun getUserProfileVisibility(): String? = settings.getStringOrNull(Keys.USER_PROFILE_VISIBILITY)
+
+    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?, visibility: String?) {
         putOrRemove(Keys.USER_BANNER_URL, bannerUrl)
         putOrRemove(Keys.USER_SPECIALITY, speciality)
         // A kind means nothing without the text it describes.
         putOrRemove(Keys.USER_SPECIALITY_KIND, specialityKind.takeUnless { speciality.isNullOrBlank() })
+        putOrRemove(Keys.USER_PROFILE_VISIBILITY, visibility)
     }
 
     /** Blank is stored as nothing, so a cleared field reads back as `null`, not as "". */
@@ -116,6 +120,7 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
         settings.remove(Keys.USER_BANNER_URL)
         settings.remove(Keys.USER_SPECIALITY)
         settings.remove(Keys.USER_SPECIALITY_KIND)
+        settings.remove(Keys.USER_PROFILE_VISIBILITY)
         settings.putBoolean(Keys.LOGGED_IN, false)
     }
 

@@ -3,6 +3,7 @@ package com.example.dz.data.repository
 import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.data.local.LocalDataSource
+import com.example.dz.domain.model.ProfileVisibility
 import com.example.dz.domain.model.SpecialityKind
 import com.example.dz.domain.model.User
 import com.example.dz.domain.model.UserProfile
@@ -25,6 +26,9 @@ class UserRepositoryImpl(private val local: LocalDataSource) : UserRepository {
             speciality = local.getUserSpeciality(),
             specialityKind = local.getUserSpecialityKind()?.let { kind ->
                 SpecialityKind.entries.firstOrNull { it.name.equals(kind, ignoreCase = true) }
+            },
+            visibility = local.getUserProfileVisibility()?.let { stored ->
+                ProfileVisibility.entries.firstOrNull { it.name.equals(stored, ignoreCase = true) }
             },
         )
         return AppResult.Success(profile)

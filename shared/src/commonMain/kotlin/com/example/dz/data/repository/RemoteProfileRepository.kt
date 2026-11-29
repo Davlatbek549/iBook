@@ -31,7 +31,7 @@ class RemoteProfileRepository(
         runRemote { ProfileMapper.toDomain(api.removeImage(image)) }.remembered()
 
     /**
-     * Settings, Profile and Home read the name, photo, banner and speciality from the session on
+     * Settings, Profile and Home read the name, photo, banner, speciality and visibility from the session on
      * this device, not the server, so whatever the server just answered with is written there too,
      * or those screens would go on showing the old ones. Any read of the profile counts.
      */
@@ -39,7 +39,7 @@ class RemoteProfileRepository(
         if (this is AppResult.Success) {
             rememberName(data.name)
             local.setUserAvatarUrl(data.avatarUrl)
-            local.setUserProfileExtras(data.bannerUrl, data.speciality, data.specialityKind?.name)
+            local.setUserProfileExtras(data.bannerUrl, data.speciality, data.specialityKind?.name, data.visibility.name)
         }
         return this
     }

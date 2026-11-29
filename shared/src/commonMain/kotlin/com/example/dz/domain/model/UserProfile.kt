@@ -11,4 +11,5 @@ data class UserProfile(
     val bannerUrl: String? = null,
     val speciality: String? = null,
     val specialityKind: SpecialityKind? = null,
+    val visibility: ProfileVisibility? = null,
 )

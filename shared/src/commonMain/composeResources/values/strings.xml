@@ -442,6 +442,7 @@
     <string name="set_store_offers_sub">Price drops on your wishlist</string>
     <string name="set_privacy_kicker">Privacy</string>
     <string name="set_shelves_privacy">Who sees my shelves</string>
+    <string name="set_shelves_anyone">Anyone on dz</string>
     <string name="set_shelves_friends_only">Friends only</string>
     <string name="set_app_kicker">App</string>
     <string name="set_help_contact">Help &amp; contact</string>

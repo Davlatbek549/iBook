@@ -100,7 +100,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `opens with the banner and speciality the session holds`() = runTest(dispatcher) {
-        val local = signedIn().apply { setUserProfileExtras("https://cdn/old-banner.jpg", "Book editor", "Work") }
+        val local = signedIn().apply { setUserProfileExtras("https://cdn/old-banner.jpg", "Book editor", "Work", "Open") }
         val server = ServerProfile(AppResult.Success(serverProfile)).apply { gate = CompletableDeferred() }
         val vm = viewModel(local, server)
 
@@ -131,7 +131,7 @@ class ProfileViewModelTest {
 
     @Test
     fun `an unreachable server leaves the session's values and says nothing`() = runTest(dispatcher) {
-        val local = signedIn().apply { setUserProfileExtras("https://cdn/old-banner.jpg", "Book editor", "Work") }
+        val local = signedIn().apply { setUserProfileExtras("https://cdn/old-banner.jpg", "Book editor", "Work", "Open") }
         val vm = viewModel(local, ServerProfile(AppResult.Error(AppError.Network)))
 
         vm.onEvent(ProfileEvent.Resumed)

@@ -31,12 +31,14 @@ internal class FakeLocalDataSource : LocalDataSource {
     override fun getUserBannerUrl(): String? = values["bannerUrl"]
     override fun getUserSpeciality(): String? = values["speciality"]
     override fun getUserSpecialityKind(): String? = values["specialityKind"]
+    override fun getUserProfileVisibility(): String? = values["visibility"]
 
-    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?) {
+    override fun setUserProfileExtras(bannerUrl: String?, speciality: String?, specialityKind: String?, visibility: String?) {
         fun put(key: String, value: String?) { if (value.isNullOrBlank()) values.remove(key) else values[key] = value }
         put("bannerUrl", bannerUrl)
         put("speciality", speciality)
         put("specialityKind", specialityKind.takeUnless { speciality.isNullOrBlank() })
+        put("visibility", visibility)
     }
 
     override fun saveUserSession(

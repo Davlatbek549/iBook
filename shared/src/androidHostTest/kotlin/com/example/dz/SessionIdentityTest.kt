@@ -27,7 +27,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 /**
- * Home, Profile and Settings show the reader's photo, banner and speciality from the session on
+ * Home, Profile and Settings show the reader's photo, banner, speciality and visibility from the session on
  * this device, so every answer from the server that carries them has to land there: signing in,
  * any read or save of the profile, uploading or removing a picture. Token refresh is covered in
  * [SessionRefreshTest].
@@ -45,11 +45,12 @@ class SessionIdentityTest {
         bannerUrl: String? = null,
         speciality: String? = null,
         specialityKind: String? = null,
+        visibility: String = "OPEN",
     ) = """
         {"user":{"id":"u1","name":"Amelia Hart","email":"amelia@hart.co","emailVerified":true,
                  "username":"amelia.reads","avatarUrl":${quoted(avatarUrl)},"bannerUrl":${quoted(bannerUrl)}},
          "speciality":${quoted(speciality)},"specialityKind":${quoted(specialityKind)},
-         "profileVisibility":"OPEN"}
+         "profileVisibility":"$visibility"}
     """.trimIndent()
 
     private fun signedIn() = FakeLocalDataSource().apply {
@@ -157,7 +158,7 @@ class SessionIdentityTest {
     @Test
     fun `a speciality cleared on the server is cleared here, kind and all`() = runBlocking {
         val engine = MockEngine { respond(profileJson(photo), HttpStatusCode.OK, json) }
-        val local = signedIn().apply { setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY") }
+        val local = signedIn().apply { setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY", "Private") }
         createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
             RemoteProfileRepository(KtorProfileApi(client, baseUrl), local).getEditableProfile()
         }
@@ -168,22 +169,41 @@ class SessionIdentityTest {
     }
 
     @Test
-    fun `signing out forgets the banner and speciality`() {
+    fun `signing out forgets the banner, speciality and visibility`() {
         val local = LocalDataSourceImpl(MapSettings())
         local.saveUserSession("u1", "Amelia", "amelia@hart.co", "access", "refresh", true)
-        local.setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY")
+        local.setUserProfileExtras("https://cdn/b.jpg", "Student", "STUDY", "Private")
 
         local.clearSession()
 
         assertNull(local.getUserBannerUrl())
         assertNull(local.getUserSpeciality())
         assertNull(local.getUserSpecialityKind())
+        assertNull(local.getUserProfileVisibility())
+    }
+
+    @Test
+    fun `reading the profile keeps its visibility for Settings`() = runBlocking {
+        val engine = MockEngine { respond(profileJson(photo, visibility = "PRIVATE"), HttpStatusCode.OK, json) }
+        val local = signedIn()
+        createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
+            RemoteProfileRepository(KtorProfileApi(client, baseUrl), local).getEditableProfile()
+        }
+
+        val profile = assertIs<AppResult.Success<com.example.dz.domain.model.UserProfile>>(UserRepositoryImpl(local).getProfile()).data
+        assertEquals(com.example.dz.domain.model.ProfileVisibility.Private, profile.visibility)
+    }
+
+    @Test
+    fun `visibility is unknown until the profile has been read`() = runBlocking {
+        val profile = assertIs<AppResult.Success<com.example.dz.domain.model.UserProfile>>(UserRepositoryImpl(signedIn()).getProfile()).data
+        assertNull(profile.visibility)
     }
 
     @Test
     fun `a kind without its text is not kept`() {
         val local = LocalDataSourceImpl(MapSettings())
-        local.setUserProfileExtras(null, "  ", "STUDY")
+        local.setUserProfileExtras(null, "  ", "STUDY", null)
         assertNull(local.getUserSpecialityKind())
     }
 }
