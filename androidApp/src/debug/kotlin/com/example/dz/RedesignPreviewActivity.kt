@@ -29,8 +29,13 @@ import com.example.dz.domain.usecase.user.SaveProfileImageUseCase
 import com.example.dz.domain.model.ProfileImage
 import com.example.dz.presentation.profile.profile_edit.EditProfileScreen
 import com.example.dz.presentation.profile.profile_edit.EditProfileViewModel
+import com.example.dz.presentation.browse.BrowseEvent
+import com.example.dz.presentation.browse.BrowseScreen
+import com.example.dz.presentation.browse.BrowseViewModel
+import com.example.dz.presentation.search.SearchViewModel
+import org.koin.java.KoinJavaComponent.getKoin
 
-/** Debug-only visual fixtures. Launch with --es screen author|methods|details|confirm|success|failed|receipt|edit-profile. */
+/** Debug-only visual fixtures. Launch with --es screen author|methods|details|confirm|success|failed|receipt|edit-profile|browse. */
 class RedesignPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +68,20 @@ class RedesignPreviewActivity : ComponentActivity() {
                             }
                             val state by vm.uiState.collectAsState()
                             EditProfileScreen(uiState = state, onEvent = vm::onEvent)
+                        }
+                        // Browse with search on the app's real view models, without signing in first.
+                        "browse" -> {
+                            val browse = remember { getKoin().get<BrowseViewModel>() }
+                            val search = remember { getKoin().get<SearchViewModel>() }
+                            val browseState by browse.uiState.collectAsState()
+                            val searchState by search.uiState.collectAsState()
+                            BrowseScreen(
+                                uiState = browseState,
+                                searchState = searchState,
+                                onSearchEvent = search::onEvent,
+                                onMoodClick = { browse.onEvent(BrowseEvent.MoodClicked(it)) },
+                                onSortClick = { browse.onEvent(BrowseEvent.SortClicked) },
+                            )
                         }
                     }
                 }

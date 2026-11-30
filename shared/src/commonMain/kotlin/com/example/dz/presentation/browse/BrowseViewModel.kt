@@ -33,7 +33,6 @@ class BrowseViewModel(
     fun onEvent(event: BrowseEvent) {
         when (event) {
             BrowseEvent.BackClicked -> emitEffect(BrowseEffect.NavigateBack)
-            BrowseEvent.SearchClicked -> emitEffect(BrowseEffect.NavigateToSearch)
             is BrowseEvent.MoodClicked -> _uiState.update {
                 it.copy(mood = if (it.mood == event.mood) null else event.mood)
             }

@@ -244,8 +244,7 @@
     <string name="search_results">%1$d results</string>
     <string name="search_searching">Searching&#8230;</string>
     <string name="search_clear">Clear the search box</string>
-    <string name="search_close">Close search</string>
-    <string name="search_no_results">Nothing matches &#8220;%1$s&#8221;. Try a title, or an author&#8217;s surname.</string>
+    <string name="search_no_results">No books found for &#8220;%1$s&#8221;. Try a title, or an author&#8217;s surname.</string>
     <string name="detail_about">About</string>
     <string name="detail_about_body">An atmospheric, slow-burning novel that pulls you into a crumbling house and the secrets it keeps. Richly drawn and quietly unsettling — a favourite among the DZ reading circle.</string>
     <string name="detail_more_like_this">More like this</string>

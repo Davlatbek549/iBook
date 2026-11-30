@@ -71,7 +71,6 @@ class SearchViewModel(
                 rememberSearch(_uiState.value.query)
                 emitEffect(SearchEffect.NavigateToBook(event.bookId))
             }
-            SearchEvent.BackClicked -> emitEffect(SearchEffect.NavigateBack)
             SearchEvent.Resumed -> refreshLibrary()
         }
     }
