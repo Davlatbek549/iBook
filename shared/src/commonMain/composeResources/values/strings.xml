@@ -365,6 +365,10 @@
     <string name="nofriends_invite_by_link">Invite by link</string>
     <string name="nofriends_contacts_teaser">%1$d people from your contacts are on dz</string>
     <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="chat_loading">Opening your conversation</string>
+    <string name="chat_sending">Sending…</string>
+    <string name="chat_not_sent">Not sent · Tap to retry</string>
     <string name="chat_message_placeholder">Message %1$s</string>
     <string name="notif_title">Notifications</string>
     <string name="notif_mark_all">Mark all read</string>

@@ -25,8 +25,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -48,20 +51,35 @@ import com.example.dz.designsystem.components.organic.organicIdentityTint
 import com.example.dz.designsystem.theme.OrganicColors
 import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
+import com.example.dz.core.time.currentEpochMillis
+import com.example.dz.core.time.localDayKey
+import com.example.dz.presentation.book.review.formatDate
+import com.example.dz.presentation.social.common.SocialErrorCard
+import com.example.dz.presentation.social.common.SocialLoadingCard
 import dz.shared.generated.resources.Res
+import dz.shared.generated.resources.chat_loading
 import dz.shared.generated.resources.chat_message_placeholder
+import dz.shared.generated.resources.chat_not_sent
+import dz.shared.generated.resources.chat_sending
 import dz.shared.generated.resources.chat_today
+import dz.shared.generated.resources.chat_yesterday
 import dz.shared.generated.resources.friends_reading_book
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Chat — message thread with a friend in the Organic design system.
+ * Chat — one thread with a friend, from dz-server's `/messages/{friendId}`.
  *
  * Geometry from `#scr-chat`: 38dp back button, 40dp avatar with bold 15sp name + "Reading {book}"
- * subtitle, plain sent/received bubbles (no per-message timestamp — the mock shows only one
- * "Today" divider), pill composer bar with a leading attachment glyph and trailing send button.
- * The mock's book-share card and "..." typing indicator have no backing data (no message type
- * field, no typing signal) so they're intentionally left out rather than hardcoded.
+ * subtitle, plain sent/received bubbles with no per-message time, and a pill composer with the send
+ * button. The mock draws one "Today" divider; here there is one wherever the day changes, worked
+ * out from each message's `createdAt` in the reader's own timezone.
+ *
+ * A message is drawn the moment it is sent, faded while it is on its way. One the server did not
+ * take stays in the thread marked "Not sent · Tap to retry" — it is never dropped.
+ *
+ * Left out, because the contract has nothing behind them: the book-share card (a message is plain
+ * text, with no attachment type), the "..." typing indicator (no typing signal), and the leading
+ * "+" (nothing to attach). The mock draws no read receipts, so `readAt` is carried but not shown.
  */
 @Composable
 fun ChatScreen(
@@ -69,6 +87,11 @@ fun ChatScreen(
     onEvent: (ChatEvent) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val scroll = rememberScrollState()
+    // A new message, or the thread arriving, lands at the bottom where the newest one is.
+    LaunchedEffect(uiState.messages.size) { scroll.animateScrollTo(scroll.maxValue) }
+    val todayKey = remember(uiState.messages) { localDayKey(currentEpochMillis()) }
+
     OrganicScreen(modifier = modifier) {
         Column(
             modifier = Modifier
@@ -94,7 +117,9 @@ fun ChatScreen(
                     name = uiState.friendName,
                     size = 40.dp,
                     fontSize = 16.sp,
-                    background = organicIdentityTint(uiState.friendId)
+                    background = organicIdentityTint(uiState.friendId),
+                    textColor = Color.White,
+                    photo = uiState.friendAvatarUrl,
                 )
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -128,20 +153,29 @@ fun ChatScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = ORGANIC_GUTTER, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (uiState.messages.isNotEmpty()) {
-                    OrganicKicker(
-                        text = stringResource(Res.string.chat_today),
-                        color = OrganicColors.neutral600,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
+                val errorMessage = uiState.errorMessage
+                if (uiState.isFirstLoad) {
+                    SocialLoadingCard(title = stringResource(Res.string.chat_loading))
+                } else if (uiState.showsError && errorMessage != null) {
+                    SocialErrorCard(message = errorMessage, onRetry = { onEvent(ChatEvent.RetryLoadClicked) })
                 }
 
-                uiState.messages.forEach { message ->
-                    Bubble(text = message.text, fromMe = message.fromMe)
+                uiState.messages.forEachIndexed { index, message ->
+                    if (index == 0 || uiState.messages[index - 1].dayKey != message.dayKey) {
+                        OrganicKicker(
+                            text = dayLabel(message, todayKey),
+                            color = OrganicColors.neutral600,
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        )
+                    }
+                    Bubble(
+                        message = message,
+                        onRetry = { onEvent(ChatEvent.RetrySendClicked(message.id)) },
+                    )
                 }
             }
 
@@ -155,21 +189,6 @@ fun ChatScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(OrganicColors.neutral200),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = OrganicIcons.Plus,
-                        contentDescription = null,
-                        tint = OrganicColors.neutral800,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -230,18 +249,31 @@ fun ChatScreen(
     }
 }
 
+/** "Today", "Yesterday", or the date — "17 Sep 2026" — for anything older. */
+@Composable
+private fun dayLabel(message: ChatMessageUi, todayKey: Int): String = when (message.dayKey) {
+    todayKey -> stringResource(Res.string.chat_today)
+    todayKey - 1 -> stringResource(Res.string.chat_yesterday)
+    else -> formatDate(message.sentAtMillis)
+}
+
 @Composable
 private fun Bubble(
-    text: String,
-    fromMe: Boolean
+    message: ChatMessageUi,
+    onRetry: () -> Unit,
 ) {
-    Box(
+    val fromMe = message.fromMe
+    val failed = message.status == SendStatus.Failed
+    Column(
         modifier = Modifier
-            .fillMaxWidth(),
-        contentAlignment = if (fromMe) Alignment.CenterEnd else Alignment.CenterStart
+            .fillMaxWidth()
+            .then(if (failed) Modifier.clickable(role = Role.Button, onClick = onRetry) else Modifier),
+        horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier = Modifier
+                .alpha(if (message.status == SendStatus.Sent) 1f else 0.55f)
                 .widthIn(max = 265.dp)
                 .clip(
                     RoundedCornerShape(
@@ -255,11 +287,27 @@ private fun Bubble(
                 .padding(horizontal = 15.dp, vertical = 12.dp)
         ) {
             Text(
-                text = text,
+                text = message.text,
                 fontFamily = organicBodyFontFamily(),
                 fontSize = 14.sp,
                 lineHeight = 21.sp,
                 color = if (fromMe) Color.White else OrganicColors.text
+            )
+        }
+        when (message.status) {
+            SendStatus.Sent -> Unit
+            SendStatus.Sending -> Text(
+                text = stringResource(Res.string.chat_sending),
+                fontFamily = organicBodyFontFamily(),
+                fontSize = 11.sp,
+                color = OrganicColors.neutral600
+            )
+            SendStatus.Failed -> Text(
+                text = stringResource(Res.string.chat_not_sent),
+                fontFamily = organicBodyFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                color = OrganicColors.accent700
             )
         }
     }

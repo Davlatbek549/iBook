@@ -53,4 +53,28 @@ internal object SocialServerShapes {
     val ROSA = """{"id":"$ROSA_ID","name":"Rosa Iqbal","avatarUrl":null,"isOnline":false,"currentBook":null}"""
 
     const val REQUEST_NOT_FOUND = """{"code":"FriendRequestNotFound","message":"Friend request not found","fieldErrors":null}"""
+
+    const val ME_ID = "e2b7c1d4-9a3f-4e68-b0c5-7d1a6f2e8b93"
+
+    /**
+     * The thread with Maya, oldest first. Hers to me was read when I opened the thread (the server
+     * marks them read as it answers); mine to her she has not opened yet.
+     */
+    val MESSAGES = """
+        {"messages":[
+          {"id":"m-1","senderId":"$MAYA_ID","recipientId":"$ME_ID","text":"Finished The Bear last night.",
+           "createdAt":"2026-11-30T21:04:52.118406Z","readAt":"2026-12-01T09:20:03.700012Z"},
+          {"id":"m-2","senderId":"$ME_ID","recipientId":"$MAYA_ID","text":"Take the minute.",
+           "createdAt":"2026-12-01T09:21:10.004500Z","readAt":null}
+        ]}
+    """.trimIndent()
+
+    /** What `POST /messages/{friendId}` answers with, 201. */
+    val SENT = """
+        {"id":"m-3","senderId":"$ME_ID","recipientId":"$MAYA_ID","text":"Reading it after this one.",
+         "createdAt":"2026-12-01T09:30:00.250000Z","readAt":null}
+    """.trimIndent()
+
+    /** A blank or over-long text, refused by bean validation. */
+    const val MESSAGE_INVALID = """{"code":"ValidationFailed","message":"Message text is required","fieldErrors":{"text":"Message text is required"}}"""
 }

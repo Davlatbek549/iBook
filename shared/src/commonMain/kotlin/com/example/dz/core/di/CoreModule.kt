@@ -5,6 +5,8 @@ import com.example.dz.data.remote.api.ReadingDataApi
 import com.example.dz.data.remote.api.KtorReadingDataApi
 import com.example.dz.data.remote.api.KtorProfileApi
 import com.example.dz.data.remote.api.KtorSocialApi
+import com.example.dz.data.remote.api.ChatApi
+import com.example.dz.data.remote.api.KtorChatApi
 import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.api.ProfileApi
 import com.example.dz.data.repository.RemoteProfileRepository
@@ -35,7 +37,7 @@ import com.example.dz.data.remote.api.KtorOpenLibraryApi
 import com.example.dz.data.remote.api.OpenLibraryApi
 import com.example.dz.data.remote.api.createAuthHttpClient
 import com.example.dz.data.remote.api.createRemoteHttpClient
-import com.example.dz.data.repository.ChatRepositoryImpl
+import com.example.dz.data.repository.RemoteChatRepository
 import com.example.dz.data.repository.DownloadRepositoryImpl
 import com.example.dz.data.repository.LocalDeviceDataRepository
 import com.example.dz.data.repository.LocalSearchHistoryRepository
@@ -90,7 +92,6 @@ import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
 import com.example.dz.domain.usecase.book.SearchBooksUseCase
 import com.example.dz.domain.usecase.book.DeleteDownloadUseCase
 import com.example.dz.domain.usecase.book.DownloadBookUseCase
-import com.example.dz.domain.usecase.chat.GetChatsUseCase
 import com.example.dz.domain.usecase.chat.GetMessagesUseCase
 import com.example.dz.domain.usecase.chat.SendMessageUseCase
 import com.example.dz.domain.usecase.collection.CreateCollectionUseCase
@@ -219,7 +220,8 @@ val coreModule = module {
     factory { ConfirmEmailChangeUseCase(get()) }
     single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
     single<SocialRepository> { RemoteSocialRepository(get(), get()) }
-    single<ChatRepository> { ChatRepositoryImpl(get()) }
+    single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<ChatRepository> { RemoteChatRepository(get(), get()) }
     single<NotificationRepository> { NotificationRepositoryImpl(get()) }
     single<MembershipRepository> { MembershipRepositoryImpl() }
     single<PaymentRepository> { PaymentRepositoryImpl(get(), get()) }
@@ -297,7 +299,6 @@ val coreModule = module {
     factory { GetFriendDetailsUseCase(get()) }
     factory { InviteFriendUseCase(get()) }
 
-    factory { GetChatsUseCase(get()) }
     factory { GetMessagesUseCase(get()) }
     factory { SendMessageUseCase(get()) }
 
