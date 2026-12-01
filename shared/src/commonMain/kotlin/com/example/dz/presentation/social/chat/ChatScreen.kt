@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -34,6 +36,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -64,13 +70,16 @@ import dz.shared.generated.resources.chat_sending
 import dz.shared.generated.resources.chat_today
 import dz.shared.generated.resources.chat_yesterday
 import dz.shared.generated.resources.friends_reading_book
+import dz.shared.generated.resources.person_open_profile
+import dz.shared.generated.resources.person_open_profile_unnamed
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * Chat — one thread with a friend, from dz-server's `/messages/{friendId}`.
  *
  * Geometry from `#scr-chat`: 38dp back button, 40dp avatar with bold 15sp name + "Reading {book}"
- * subtitle, plain sent/received bubbles with no per-message time, and a pill composer with the send
+ * subtitle — the avatar and name together open the friend's detail, as the handoff's "Header ->
+ * Friend detail" asks — plain sent/received bubbles with no per-message time, and a pill composer with the send
  * button. The mock draws one "Today" divider; here there is one wherever the day changes, worked
  * out from each message's `createdAt` in the reader's own timezone.
  *
@@ -113,35 +122,41 @@ fun ChatScreen(
                     size = 38.dp
                 )
 
-                OrganicAvatar(
-                    name = uiState.friendName,
-                    size = 40.dp,
-                    fontSize = 16.sp,
-                    background = organicIdentityTint(uiState.friendId),
-                    textColor = Color.White,
-                    photo = uiState.friendAvatarUrl,
-                )
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = uiState.friendName,
-                        fontFamily = organicBodyFontFamily(),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        color = OrganicColors.text
+                FriendIdentity(
+                    friendName = uiState.friendName,
+                    onClick = { onEvent(ChatEvent.FriendClicked) },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    OrganicAvatar(
+                        name = uiState.friendName,
+                        size = 40.dp,
+                        fontSize = 16.sp,
+                        background = organicIdentityTint(uiState.friendId),
+                        textColor = Color.White,
+                        photo = uiState.friendAvatarUrl,
                     )
-                    val bookTitle = uiState.friendCurrentBookTitle
-                    if (bookTitle != null) {
+
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(Res.string.friends_reading_book, bookTitle),
+                            text = uiState.friendName,
                             fontFamily = organicBodyFontFamily(),
-                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = OrganicColors.accent2_900
+                            color = OrganicColors.text
                         )
+                        val bookTitle = uiState.friendCurrentBookTitle
+                        if (bookTitle != null) {
+                            Text(
+                                text = stringResource(Res.string.friends_reading_book, bookTitle),
+                                fontFamily = organicBodyFontFamily(),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = OrganicColors.accent2_900
+                            )
+                        }
                     }
                 }
             }
@@ -247,6 +262,39 @@ fun ChatScreen(
             }
         }
     }
+}
+
+/**
+ * The header's avatar and name as one tap target that opens the friend's profile — at least 48dp
+ * tall though the avatar is 40, with the same ripple as every other tappable row. Read out as one
+ * thing, "Open Maya Okonjo's profile", rather than the name and subtitle separately.
+ */
+@Composable
+private fun FriendIdentity(
+    friendName: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val description = if (friendName.isBlank()) {
+        stringResource(Res.string.person_open_profile_unnamed)
+    } else {
+        stringResource(Res.string.person_open_profile, friendName)
+    }
+    Row(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(OrganicShape.radiusLg))
+            .clearAndSetSemantics {
+                contentDescription = description
+                role = Role.Button
+                onClick { onClick(); true }
+            }
+            .clickable(role = Role.Button, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
 }
 
 /** "Today", "Yesterday", or the date — "17 Sep 2026" — for anything older. */

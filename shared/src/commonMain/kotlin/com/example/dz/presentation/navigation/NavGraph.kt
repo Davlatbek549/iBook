@@ -1195,6 +1195,19 @@ fun DZNavGraph() {
                     chatViewModel.effects.collect { effect ->
                         when (effect) {
                             ChatEffect.NavigateBack -> navController.popBackStack()
+                            // Chat is opened from that friend's detail, so going "to" it is going
+                            // back — otherwise Header → Detail → Message → Header stacks copies.
+                            is ChatEffect.NavigateToFriendDetail -> {
+                                val previous = navController.previousBackStackEntry
+                                val detailKey = routeKey(effect.friendId)
+                                if (previous?.destination?.route == Routes.FRIEND_DETAIL &&
+                                    previous.stringArgument("friendId", "") == detailKey
+                                ) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.navigate(Routes.friendDetail(detailKey))
+                                }
+                            }
                         }
                     }
                 }

@@ -9,12 +9,14 @@ import com.example.dz.domain.repository.ChatRepository
 import com.example.dz.domain.usecase.chat.GetMessagesUseCase
 import com.example.dz.domain.usecase.chat.SendMessageUseCase
 import com.example.dz.domain.usecase.social.GetFriendDetailsUseCase
+import com.example.dz.presentation.social.chat.ChatEffect
 import com.example.dz.presentation.social.chat.ChatEvent
 import com.example.dz.presentation.social.chat.ChatViewModel
 import com.example.dz.presentation.social.chat.SendStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -175,5 +177,34 @@ class ChatViewModelTest {
 
         assertEquals(emptyList(), thread.sent)
         assertEquals(emptyList(), vm.uiState.value.messages)
+    }
+
+    @Test
+    fun `the header opens the profile of whoever the thread is with`() = runTest(dispatcher) {
+        val vm = viewModel(Thread(AppResult.Success(emptyList())))
+        advanceUntilIdle()
+
+        vm.onEvent(ChatEvent.FriendClicked)
+
+        assertEquals(ChatEffect.NavigateToFriendDetail("maya"), vm.effects.first())
+    }
+
+    @Test
+    fun `the header opens the profile even when who it is with failed to load`() = runTest(dispatcher) {
+        // The id comes from the route, not the load: a thread whose header is still blank still
+        // knows whose it is.
+        val vm = ChatViewModel(
+            friendId = "maya",
+            getMessages = GetMessagesUseCase(Thread(AppResult.Success(emptyList()))),
+            sendMessage = SendMessageUseCase(Thread(AppResult.Success(emptyList()))),
+            getFriendDetails = GetFriendDetailsUseCase(FakeSocialRepository(AppResult.Error(AppError.Timeout))),
+            now = { tappedAt },
+        )
+        advanceUntilIdle()
+        assertEquals("", vm.uiState.value.friendName)
+
+        vm.onEvent(ChatEvent.FriendClicked)
+
+        assertEquals(ChatEffect.NavigateToFriendDetail("maya"), vm.effects.first())
     }
 }

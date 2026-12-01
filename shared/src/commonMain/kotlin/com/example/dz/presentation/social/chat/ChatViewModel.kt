@@ -43,6 +43,7 @@ class ChatViewModel(
     fun onEvent(event: ChatEvent) {
         when (event) {
             ChatEvent.BackClicked -> emitEffect(ChatEffect.NavigateBack)
+            ChatEvent.FriendClicked -> emitEffect(ChatEffect.NavigateToFriendDetail(friendId))
             ChatEvent.SendClicked -> send()
             ChatEvent.RetryLoadClicked -> load()
             is ChatEvent.ComposerChanged -> _uiState.update { it.copy(composerText = event.text) }
