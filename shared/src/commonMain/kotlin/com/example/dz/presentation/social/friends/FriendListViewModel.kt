@@ -29,6 +29,7 @@ class FriendListViewModel(
         when (event) {
             FriendListEvent.BackClicked -> emitEffect(FriendListEffect.NavigateBack)
             FriendListEvent.AddFriendClicked -> emitEffect(FriendListEffect.NavigateToInvite)
+            FriendListEvent.RetryClicked -> load()
             is FriendListEvent.FriendClicked -> emitEffect(FriendListEffect.NavigateToFriendDetail(event.friendId))
             is FriendListEvent.QueryChanged -> _uiState.update { it.copy(query = event.query) }
         }

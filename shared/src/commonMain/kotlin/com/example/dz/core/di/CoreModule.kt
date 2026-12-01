@@ -4,6 +4,8 @@ import com.example.dz.core.auth.SessionEnded
 import com.example.dz.data.remote.api.ReadingDataApi
 import com.example.dz.data.remote.api.KtorReadingDataApi
 import com.example.dz.data.remote.api.KtorProfileApi
+import com.example.dz.data.remote.api.KtorSocialApi
+import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.api.ProfileApi
 import com.example.dz.data.repository.RemoteProfileRepository
 import com.example.dz.domain.repository.ProfileRepository
@@ -48,7 +50,7 @@ import com.example.dz.data.repository.NotificationRepositoryImpl
 import com.example.dz.data.repository.PaymentRepositoryImpl
 import com.example.dz.data.repository.RemoteAuthRepository
 import com.example.dz.data.repository.RemoteBookRepository
-import com.example.dz.data.repository.SocialRepositoryImpl
+import com.example.dz.data.repository.RemoteSocialRepository
 import com.example.dz.data.repository.UserRepositoryImpl
 import com.example.dz.domain.repository.AuthRepository
 import com.example.dz.domain.repository.BookRepository
@@ -212,7 +214,8 @@ val coreModule = module {
     factory { SaveProfileImageUseCase(get()) }
     factory { StartEmailChangeUseCase(get()) }
     factory { ConfirmEmailChangeUseCase(get()) }
-    single<SocialRepository> { SocialRepositoryImpl(get()) }
+    single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<SocialRepository> { RemoteSocialRepository(get(), get()) }
     single<ChatRepository> { ChatRepositoryImpl(get()) }
     single<NotificationRepository> { NotificationRepositoryImpl(get()) }
     single<MembershipRepository> { MembershipRepositoryImpl() }

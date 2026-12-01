@@ -335,6 +335,11 @@
     <string name="friends_quiet_lately">Quiet lately</string>
     <string name="friends_reading_book">Reading %1$s</string>
     <string name="friends_no_book_open">No book open right now</string>
+    <string name="friends_loading">Finding your friends</string>
+    <string name="friends_read_ago">%1$s ago</string>
+    <string name="friends_read_just_now">just now</string>
+    <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>
+    <string name="social_try_again">Try again</string>
     <string name="invite_title">Invite friends</string>
     <string name="invite_headline">A month of Premium,\nfor both of you</string>
     <string name="invite_subtext">When a friend joins with your link, you each get a free month.</string>

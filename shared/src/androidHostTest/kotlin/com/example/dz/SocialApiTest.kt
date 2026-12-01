@@ -1,0 +1,143 @@
+package com.example.dz
+
+import com.example.dz.core.error.AppError
+import com.example.dz.core.result.AppResult
+import com.example.dz.data.remote.api.ApiConfig
+import com.example.dz.data.remote.api.KtorSocialApi
+import com.example.dz.data.remote.api.createAuthHttpClient
+import com.example.dz.data.repository.RemoteSocialRepository
+import com.example.dz.domain.model.Friend
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.time.Instant
+
+/** The app's side of dz-server's `/friends`, against a stand-in server answering in its shapes. */
+class SocialApiTest {
+
+    private val baseUrl = "https://example.com/api/v1"
+    private val json = headersOf(HttpHeaders.ContentType, "application/json")
+
+    private fun session(token: String = "access") = FakeLocalDataSource().apply {
+        saveUserSession("me", "Amelia", "amelia@hart.co", token, "refresh", true)
+    }
+
+    private fun repository(
+        local: FakeLocalDataSource = session(),
+        handler: suspend MockRequestHandleScope.(HttpRequestData) -> io.ktor.client.request.HttpResponseData,
+    ): Pair<RemoteSocialRepository, () -> Unit> {
+        val client = createAuthHttpClient(local, ApiConfig(baseUrl), MockEngine(handler))
+        return RemoteSocialRepository(KtorSocialApi(client, baseUrl), local) to { client.close() }
+    }
+
+    @Test
+    fun `friends are read from the server's shape, with progress and the last-read instant`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond(SocialServerShapes.FRIENDS, HttpStatusCode.OK, json)
+        }
+        val friends = assertIs<AppResult.Success<List<Friend>>>(repo.getFriends()).data
+        close()
+
+        assertEquals(HttpMethod.Get, seen.single().method)
+        assertEquals("/api/v1/friends", seen.single().url.encodedPath)
+        assertEquals("Bearer access", seen.single().headers[HttpHeaders.Authorization])
+
+        val maya = friends[0]
+        assertEquals("Maya Okonjo", maya.name)
+        assertEquals("https://cdn.example.com/u/maya.jpg", maya.avatarUrl)
+        assertEquals("Snow Country", maya.currentBook?.title)
+        assertEquals("Yasunari Kawabata", maya.currentBook?.authors?.single()?.name)
+        assertEquals(55, maya.currentBookProgressPercent)
+        // Jackson's microseconds survive the decode, so the instant is exactly the server's.
+        assertEquals(Instant.parse("2026-12-01T09:15:30.482913Z"), maya.lastReadAt)
+
+        val sena = friends[1]
+        assertNull(sena.currentBook)
+        assertNull(sena.currentBookProgressPercent)
+        assertNull(sena.lastReadAt)
+    }
+
+    @Test
+    fun `one friend is asked for by id, and a book never read has no last-read time`() = runBlocking {
+        var path: String? = null
+        val (repo, close) = repository { request ->
+            path = request.url.encodedPath
+            respond(SocialServerShapes.MAYA, HttpStatusCode.OK, json)
+        }
+        val maya = assertIs<AppResult.Success<Friend>>(repo.getFriendDetails(SocialServerShapes.MAYA_ID)).data
+        close()
+
+        assertEquals("/api/v1/friends/${SocialServerShapes.MAYA_ID}", path)
+        assertEquals(12, maya.currentBookProgressPercent)
+        assertNull(maya.lastReadAt)
+        assertEquals(emptyList(), maya.currentBook?.authors)
+    }
+
+    @Test
+    fun `someone who is not a friend comes back as not found`() = runBlocking {
+        val (repo, close) = repository { respond(SocialServerShapes.FRIEND_NOT_FOUND, HttpStatusCode.NotFound, json) }
+        val result = repo.getFriendDetails("stranger")
+        close()
+        assertEquals(AppResult.Error(AppError.NotFound), result)
+    }
+
+    @Test
+    fun `an expired token is refreshed by the shared client, not by social`() = runBlocking {
+        val local = session(token = "expired")
+        var friendCalls = 0
+        val (repo, close) = repository(local) { request ->
+            when {
+                request.url.encodedPath.endsWith("/auth/refresh") -> respond(
+                    """{"token":"fresh","refreshToken":"refresh-2","expiresIn":900,
+                       "user":{"id":"me","name":"Amelia","email":"amelia@hart.co","avatarUrl":null}}""",
+                    HttpStatusCode.OK, json,
+                )
+                request.headers[HttpHeaders.Authorization] == "Bearer expired" ->
+                    respond("""{"code":"Unauthorized","message":"token expired"}""", HttpStatusCode.Unauthorized, json)
+                else -> {
+                    friendCalls++
+                    respond(SocialServerShapes.FRIENDS, HttpStatusCode.OK, json)
+                }
+            }
+        }
+        val result = repo.getFriends()
+        close()
+
+        assertEquals(2, assertIs<AppResult.Success<List<Friend>>>(result).data.size)
+        assertEquals(1, friendCalls)
+        assertEquals("fresh", local.getToken())
+    }
+
+    @Test
+    fun `nothing from one account is answered to the next`() = runBlocking {
+        // Same repository, same client, the session swapped underneath them — as it is when
+        // someone signs out and another account signs in without the app restarting.
+        val local = session(token = "first-account")
+        val (repo, close) = repository(local) { request ->
+            when (request.headers[HttpHeaders.Authorization]) {
+                "Bearer first-account" -> respond(SocialServerShapes.FRIENDS, HttpStatusCode.OK, json)
+                else -> respond("""{"friends":[]}""", HttpStatusCode.OK, json)
+            }
+        }
+        assertEquals(2, assertIs<AppResult.Success<List<Friend>>>(repo.getFriends()).data.size)
+
+        local.clearSession()
+        local.saveUserSession("other", "Ben", "ben@example.com", "second-account", "refresh-b", true)
+        val second = repo.getFriends()
+        close()
+
+        assertEquals(emptyList(), assertIs<AppResult.Success<List<Friend>>>(second).data)
+    }
+}
