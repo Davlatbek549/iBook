@@ -1,9 +1,16 @@
 package com.example.dz.data.remote.api
 
+import com.example.dz.core.error.AppError
+import com.example.dz.data.remote.FriendRequestBackendException
+import com.example.dz.data.remote.dto.ApiErrorDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.ResponseException
 import io.ktor.client.request.get
 import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
 import io.ktor.http.encodeURLPathPart
 import kotlinx.serialization.Serializable
 import kotlin.time.Instant
@@ -25,6 +32,12 @@ interface SocialApi {
 
     /** 204, no body. */
     suspend fun declineRequest(requestId: String)
+
+    /** Real dz accounts the reader has no friendship or pending request with, at most 30. */
+    suspend fun suggested(): List<SocialUserDto>
+
+    /** 201. Refusals (already pending, already friends) come back as [FriendRequestBackendException]. */
+    suspend fun sendRequest(targetUserId: String): FriendRequestDto
 }
 
 class KtorSocialApi(private val client: HttpClient, private val baseUrl: String) : SocialApi {
@@ -44,6 +57,31 @@ class KtorSocialApi(private val client: HttpClient, private val baseUrl: String)
     override suspend fun declineRequest(requestId: String) {
         client.post("$baseUrl/friends/requests/${requestId.encodeURLPathPart()}/decline")
     }
+
+    override suspend fun suggested(): List<SocialUserDto> =
+        client.get("$baseUrl/friends/suggested").body<SuggestedUsersResponseDto>().users
+
+    override suspend fun sendRequest(targetUserId: String): FriendRequestDto =
+        withFriendRequestErrors {
+            client.post("$baseUrl/friends/requests") {
+                contentType(ContentType.Application.Json)
+                setBody(SendFriendRequestDto(targetUserId))
+            }.body()
+        }
+
+    /**
+     * Turns the server's `FriendErrorCode` refusals into [FriendRequestBackendException], so "already
+     * asked" reaches the screen as itself rather than as "check your connection". Anything else is
+     * rethrown for `runRemote` to map by status, the way `KtorProfileApi` does for profile edits.
+     */
+    private suspend fun <T> withFriendRequestErrors(block: suspend () -> T): T =
+        try {
+            block()
+        } catch (error: ResponseException) {
+            val code = runCatching { error.response.body<ApiErrorDto>().code }.getOrNull()
+            val reason = AppError.FriendRequestReason.entries.firstOrNull { it.name == code }
+            throw reason?.let(::FriendRequestBackendException) ?: error
+        }
 }
 
 /** Wrapped by the server so pagination can be added later without changing the shape. */
@@ -95,3 +133,9 @@ data class SocialUserDto(
     val name: String,
     val avatarUrl: String? = null,
 )
+
+@Serializable
+data class SuggestedUsersResponseDto(val users: List<SocialUserDto>)
+
+@Serializable
+data class SendFriendRequestDto(val targetUserId: String)

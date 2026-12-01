@@ -1,26 +1,43 @@
 package com.example.dz.presentation.social.invite_friends
 
+import com.example.dz.domain.model.SocialUser
+
 data class InviteFriendsUiState(
     val referralLink: String = "dz.app/amelia",
-    val contacts: List<ContactUi> = defaultContacts,
+    /** The frame's "Already on dz": real accounts from dz-server's `/friends/suggested`. */
+    val suggestions: List<SuggestedReaderUi> = emptyList(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
-)
+) {
+    val isFirstLoad: Boolean get() = isLoading && suggestions.isEmpty()
+    val showsError: Boolean get() = errorMessage != null && suggestions.isEmpty()
 
-data class ContactUi(
+    /** Loaded, and nobody on dz the reader is not already connected to. */
+    val hasNoSuggestions: Boolean get() = !isLoading && errorMessage == null && suggestions.isEmpty()
+}
+
+/** Where asking one reader to be friends has got to. */
+enum class AddStatus {
+    /** Not asked yet: the row offers Add. */
+    Idle,
+    Sending,
+
+    /** Asked — now, or before (the server answered "already pending"). */
+    Requested,
+
+    /** The server says they are friends already; nothing to add. */
+    Friends,
+
+    /** The request did not go through. The row offers Add again. */
+    Failed,
+}
+
+data class SuggestedReaderUi(
     val id: String,
     val name: String,
-    val onDz: Boolean,
-    val invited: Boolean = false
+    val avatarUrl: String? = null,
+    val status: AddStatus = AddStatus.Idle,
 )
 
-// There's no contacts-permission integration or backend contact-matching endpoint
-// (SocialRepository only has getFriends/getFriendDetails/inviteFriend) — this list is the
-// same static placeholder the old Ink screen already showed, just split across the two
-// sections the redesign asks for.
-val defaultContacts: List<ContactUi> = listOf(
-    ContactUi("masaa", "Masaa Okafor", onDz = false),
-    ContactUi("raunak", "Raunak Purohit", onDz = false),
-    ContactUi("yza", "Yza Barretto", onDz = true),
-    ContactUi("neil", "Neil Alvin", onDz = false)
-)
+fun SocialUser.toSuggestedReaderUi(): SuggestedReaderUi =
+    SuggestedReaderUi(id = id, name = name, avatarUrl = avatarUrl)

@@ -1,6 +1,8 @@
 package com.example.dz.presentation.social.no_friends
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -29,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dz.designsystem.components.icons.OrganicIcons
 import com.example.dz.designsystem.components.organic.ORGANIC_GUTTER
+import com.example.dz.designsystem.components.organic.OrganicAvatarStack
 import com.example.dz.designsystem.components.organic.OrganicButton
+import com.example.dz.designsystem.components.organic.OrganicCard
 import com.example.dz.designsystem.components.organic.OrganicCircleIconButton
 import com.example.dz.designsystem.components.organic.OrganicScreen
 import com.example.dz.designsystem.components.organic.OrganicScreenHeader
@@ -42,6 +47,7 @@ import dz.shared.generated.resources.friends_title
 import dz.shared.generated.resources.nofriends_body
 import dz.shared.generated.resources.nofriends_find
 import dz.shared.generated.resources.nofriends_invite_by_link
+import dz.shared.generated.resources.nofriends_on_dz_teaser
 import dz.shared.generated.resources.nofriends_title
 import org.jetbrains.compose.resources.stringResource
 
@@ -50,13 +56,17 @@ import org.jetbrains.compose.resources.stringResource
  *
  * Geometry from `#scr-no-friends-yet`: "Friends" header (this replaces the list, same title),
  * two soft background blobs, a dashed-card + person-plus badge illustration, Caprasimo headline,
- * and two full-width actions. The mock's "N people from your contacts are on dz" teaser is left
- * out — there's no contacts-permission or matching backend behind it, so nothing makes that count
- * true for a real user (the static placeholder list Invite Friends uses isn't a fit for a factual
- * claim like this one).
+ * and two full-width actions.
+ *
+ * The mock's teaser card is drawn from dz-server's `/friends/suggested`: up to three real readers'
+ * initials, under "Readers already on dz you could add". The mock's wording — "3 people from your
+ * contacts are on dz" — is not used, because nothing here reads contacts, and the count is left out
+ * because the server caps its list and cannot say how many there are in all. With no suggestions,
+ * or before they arrive, the card is not drawn.
  */
 @Composable
 fun NoFriendsScreen(
+    uiState: NoFriendsUiState = NoFriendsUiState(),
     onEvent: (NoFriendsEvent) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -124,6 +134,34 @@ fun NoFriendsScreen(
                         textAlign = TextAlign.Center,
                         color = OrganicColors.neutral700
                     )
+
+                    if (uiState.teaser.isNotEmpty()) {
+                        OrganicCard(
+                            modifier = Modifier
+                                .padding(top = 22.dp)
+                                .clickable(role = Role.Button) { onEvent(NoFriendsEvent.TeaserClicked) },
+                            elevated = true,
+                            contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp),
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.nofriends_on_dz_teaser),
+                                    fontFamily = organicBodyFontFamily(),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = OrganicColors.text,
+                                )
+                                OrganicAvatarStack(
+                                    names = uiState.teaser.map { it.name },
+                                    ringColor = OrganicColors.neutral100,
+                                    backgrounds = listOf(OrganicColors.accent, OrganicColors.neutral500, OrganicColors.accent2_500),
+                                )
+                            }
+                        }
+                    }
                 }
             }
 

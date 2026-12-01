@@ -41,4 +41,10 @@ internal fun AppError.toPresentationMessage(): String =
             AppError.ProfileReason.WrongCode -> "That code isn't right. Check it, or send a new one."
             AppError.ProfileReason.TooManyAttempts -> "Too many tries. Wait a minute, then send a new code."
         }
+        is AppError.FriendRequest -> when (reason) {
+            AppError.FriendRequestReason.AlreadyPending -> "A friend request is already waiting between you two."
+            AppError.FriendRequestReason.AlreadyFriends -> "You're already friends."
+            AppError.FriendRequestReason.SelfRequest,
+            AppError.FriendRequestReason.InvalidTarget -> "That reader couldn't be added."
+        }
     }

@@ -1,12 +1,12 @@
 package com.example.dz.data.repository
 
 import com.example.dz.core.result.AppResult
-import com.example.dz.data.local.LocalDataSource
 import com.example.dz.data.mapper.SocialMapper
 import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.runRemote
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.FriendRequest
+import com.example.dz.domain.model.SocialUser
 import com.example.dz.domain.repository.SocialRepository
 
 /**
@@ -16,7 +16,6 @@ import com.example.dz.domain.repository.SocialRepository
  */
 class RemoteSocialRepository(
     private val api: SocialApi,
-    private val local: LocalDataSource,
 ) : SocialRepository {
 
     override suspend fun getFriends(): AppResult<List<Friend>> =
@@ -34,9 +33,14 @@ class RemoteSocialRepository(
     override suspend fun declineFriendRequest(requestId: String): AppResult<Unit> =
         runRemote { api.declineRequest(requestId) }
 
-    // Still the old local stand-in for an invite; Add friends replaces it with a real request.
-    override suspend fun inviteFriend(contactId: String): AppResult<Unit> {
-        local.saveSetting("invited_$contactId", "true")
-        return AppResult.Success(Unit)
-    }
+    override suspend fun getSuggestedReaders(): AppResult<List<SocialUser>> =
+        runRemote { api.suggested().map(SocialMapper::toDomain) }
+
+    override suspend fun sendFriendRequest(userId: String): AppResult<Unit> =
+        runRemote { api.sendRequest(userId) }.let { result ->
+            when (result) {
+                is AppResult.Success -> AppResult.Success(Unit)
+                is AppResult.Error -> result
+            }
+        }
 }

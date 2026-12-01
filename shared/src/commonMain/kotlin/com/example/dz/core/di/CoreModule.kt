@@ -122,7 +122,8 @@ import com.example.dz.domain.usecase.social.GetFriendsUseCase
 import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
 import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
 import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
-import com.example.dz.domain.usecase.social.InviteFriendUseCase
+import com.example.dz.domain.usecase.social.GetSuggestedReadersUseCase
+import com.example.dz.domain.usecase.social.SendFriendRequestUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.domain.usecase.user.UpdateProfileUseCase
 import com.example.dz.presentation.auth.forgot_password.ForgotPasswordViewModel
@@ -219,7 +220,7 @@ val coreModule = module {
     factory { StartEmailChangeUseCase(get()) }
     factory { ConfirmEmailChangeUseCase(get()) }
     single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<SocialRepository> { RemoteSocialRepository(get(), get()) }
+    single<SocialRepository> { RemoteSocialRepository(get()) }
     single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
     single<ChatRepository> { RemoteChatRepository(get(), get()) }
     single<NotificationRepository> { NotificationRepositoryImpl(get()) }
@@ -297,7 +298,8 @@ val coreModule = module {
     factory { AcceptFriendRequestUseCase(get()) }
     factory { DeclineFriendRequestUseCase(get()) }
     factory { GetFriendDetailsUseCase(get()) }
-    factory { InviteFriendUseCase(get()) }
+    factory { GetSuggestedReadersUseCase(get()) }
+    factory { SendFriendRequestUseCase(get()) }
 
     factory { GetMessagesUseCase(get()) }
     factory { SendMessageUseCase(get()) }
@@ -359,6 +361,6 @@ val coreModule = module {
     factory { FriendListViewModel(get(), get(), get(), get()) }
     factory { (friendId: String) -> FriendDetailViewModel(friendId, get()) }
     factory { (friendId: String) -> ChatViewModel(friendId, get(), get(), get()) }
-    factory { InviteFriendsViewModel(get()) }
-    factory { NoFriendsViewModel() }
+    factory { InviteFriendsViewModel(get(), get()) }
+    factory { NoFriendsViewModel(get()) }
 }

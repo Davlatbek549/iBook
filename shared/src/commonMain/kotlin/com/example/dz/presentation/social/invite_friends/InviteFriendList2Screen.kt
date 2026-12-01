@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -51,28 +52,36 @@ import com.example.dz.designsystem.theme.organicBodyFontFamily
 import com.example.dz.designsystem.theme.organicHeadingFontFamily
 import dz.shared.generated.resources.Res
 import dz.shared.generated.resources.invite_add
+import dz.shared.generated.resources.invite_already_friends
 import dz.shared.generated.resources.invite_already_on_dz
-import dz.shared.generated.resources.invite_by_text
+import dz.shared.generated.resources.invite_loading
+import dz.shared.generated.resources.invite_no_suggestions
+import dz.shared.generated.resources.invite_not_sent
+import dz.shared.generated.resources.invite_requested
 import dz.shared.generated.resources.invite_copied
 import dz.shared.generated.resources.invite_copy
 import dz.shared.generated.resources.invite_email
 import dz.shared.generated.resources.invite_headline
-import dz.shared.generated.resources.invite_invite
 import dz.shared.generated.resources.invite_share
 import dz.shared.generated.resources.invite_subtext
 import dz.shared.generated.resources.invite_title
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import com.example.dz.presentation.social.common.SocialErrorCard
+import com.example.dz.presentation.social.common.SocialLoadingCard
 
 /**
- * Invite Friends — referral link sharing and contact list matching in the Organic design system.
+ * Invite Friends — referral link sharing, then the readers already on dz the reader could add.
  *
  * Geometry from `#scr-invite-friends`: 24dp gutter, dark olive referral card with a decorative
- * circle and an inset "Copy" pill, then Email/Share pills, then two contact sections. "Copy" is
- * wired to the real clipboard; Email/Share have no platform share-sheet yet (nothing in this
- * codebase hands a link to the OS share sheet), so they dispatch ShareClicked and currently no-op.
- * Per-contact subtitles from the mock ("From your contacts", a phone number) aren't shown — there's
- * no contacts-permission integration behind this static list, so nothing backs them.
+ * circle and an inset "Copy" pill, then Email/Share pills, then "Already on dz". "Copy" is wired to
+ * the real clipboard; Email/Share have no platform share-sheet yet, so they dispatch ShareClicked
+ * and currently no-op.
+ *
+ * "Already on dz" is dz-server's `/friends/suggested` — real accounts with no friendship or request
+ * either way — and Add sends a real friend request. The frame's row subtitles ("From your
+ * contacts", "Reads a lot of poetry") and its "Invite by text" section are not drawn: there is no
+ * contacts permission, no contact matching and no SMS invite endpoint behind any of them.
  */
 @Composable
 fun InviteFriendList2Screen(
@@ -88,9 +97,6 @@ fun InviteFriendList2Screen(
             justCopied = false
         }
     }
-
-    val onDzContacts = uiState.contacts.filter { it.onDz }
-    val textContacts = uiState.contacts.filter { !it.onDz }
 
     OrganicScreen(modifier = modifier) {
         LazyColumn(
@@ -221,58 +227,53 @@ fun InviteFriendList2Screen(
                 }
             }
 
-            if (onDzContacts.isNotEmpty()) {
-                item(key = "on_dz_header") {
-                    OrganicKicker(
-                        text = stringResource(Res.string.invite_already_on_dz),
-                        color = OrganicColors.neutral600,
-                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER)
+            item(key = "on_dz_header") {
+                OrganicKicker(
+                    text = stringResource(Res.string.invite_already_on_dz),
+                    color = OrganicColors.neutral600,
+                    modifier = Modifier.padding(horizontal = ORGANIC_GUTTER)
+                )
+            }
+
+            val errorMessage = uiState.errorMessage
+            when {
+                uiState.isFirstLoad -> item(key = "loading") {
+                    SocialLoadingCard(
+                        title = stringResource(Res.string.invite_loading),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                     )
                 }
-                itemsIndexed(items = onDzContacts, key = { _, c -> c.id }) { index, contact ->
-                    Column(modifier = Modifier.padding(horizontal = ORGANIC_GUTTER)) {
-                        ContactRow(
-                            contact = contact,
-                            actionLabel = stringResource(Res.string.invite_add),
-                            actionBackground = OrganicColors.accent,
-                            actionTextColor = Color.White,
-                            onAction = { onEvent(InviteFriendsEvent.ContactActionClicked(contact.id)) }
-                        )
-                        if (index < onDzContacts.size - 1) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(top = 8.dp),
-                                thickness = 1.dp,
-                                color = OrganicColors.neutral200
-                            )
-                        }
-                    }
+                uiState.showsError && errorMessage != null -> item(key = "error") {
+                    SocialErrorCard(
+                        message = errorMessage,
+                        onRetry = { onEvent(InviteFriendsEvent.RetryClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+                uiState.hasNoSuggestions -> item(key = "none") {
+                    Text(
+                        text = stringResource(Res.string.invite_no_suggestions),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                        fontFamily = organicBodyFontFamily(),
+                        fontSize = 13.sp,
+                        lineHeight = 19.5.sp,
+                        color = OrganicColors.neutral700
+                    )
                 }
             }
 
-            if (textContacts.isNotEmpty()) {
-                item(key = "by_text_header") {
-                    OrganicKicker(
-                        text = stringResource(Res.string.invite_by_text),
-                        color = OrganicColors.neutral600,
-                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER, vertical = 4.dp)
+            itemsIndexed(items = uiState.suggestions, key = { _, reader -> reader.id }) { index, reader ->
+                Column(modifier = Modifier.padding(horizontal = ORGANIC_GUTTER)) {
+                    ReaderRow(
+                        reader = reader,
+                        onAdd = { onEvent(InviteFriendsEvent.AddClicked(reader.id)) }
                     )
-                }
-                itemsIndexed(items = textContacts, key = { _, c -> c.id }) { index, contact ->
-                    Column(modifier = Modifier.padding(horizontal = ORGANIC_GUTTER)) {
-                        ContactRow(
-                            contact = contact,
-                            actionLabel = stringResource(Res.string.invite_invite),
-                            actionBackground = OrganicColors.neutral200,
-                            actionTextColor = OrganicColors.neutral800,
-                            onAction = { onEvent(InviteFriendsEvent.ContactActionClicked(contact.id)) }
+                    if (index < uiState.suggestions.size - 1) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(top = 8.dp),
+                            thickness = 1.dp,
+                            color = OrganicColors.neutral200
                         )
-                        if (index < textContacts.size - 1) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(top = 8.dp),
-                                thickness = 1.dp,
-                                color = OrganicColors.neutral200
-                            )
-                        }
                     }
                 }
             }
@@ -312,13 +313,14 @@ private fun ShareOptionButton(
     }
 }
 
+/**
+ * One reader on dz. The pill is Add until it is pressed, then says where the request got to;
+ * a request that did not go through says so under the name and offers Add again.
+ */
 @Composable
-private fun ContactRow(
-    contact: ContactUi,
-    actionLabel: String,
-    actionBackground: Color,
-    actionTextColor: Color,
-    onAction: () -> Unit,
+private fun ReaderRow(
+    reader: SuggestedReaderUi,
+    onAdd: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -328,37 +330,53 @@ private fun ContactRow(
         horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         OrganicAvatar(
-            name = contact.name,
+            name = reader.name,
             size = 44.dp,
             fontSize = 17.sp,
-            background = organicIdentityTint(contact.id)
+            background = organicIdentityTint(reader.id),
+            textColor = Color.White,
+            photo = reader.avatarUrl,
         )
 
-        Text(
-            text = contact.name,
-            modifier = Modifier.weight(1f),
-            fontFamily = organicBodyFontFamily(),
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-            color = OrganicColors.text
-        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                text = reader.name,
+                fontFamily = organicBodyFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = OrganicColors.text
+            )
+            if (reader.status == AddStatus.Failed) {
+                Text(
+                    text = stringResource(Res.string.invite_not_sent),
+                    fontFamily = organicBodyFontFamily(),
+                    fontSize = 12.sp,
+                    color = OrganicColors.accent700
+                )
+            }
+        }
 
-        val invited = contact.invited
+        val canAdd = reader.status == AddStatus.Idle || reader.status == AddStatus.Failed
         Box(
             modifier = Modifier
+                .alpha(if (reader.status == AddStatus.Sending) 0.55f else 1f)
                 .clip(RoundedCornerShape(OrganicShape.pill))
-                .background(if (invited) OrganicColors.neutral200 else actionBackground)
-                .then(
-                    if (invited) Modifier else Modifier.clickable(role = Role.Button, onClick = onAction)
-                )
+                .background(if (canAdd || reader.status == AddStatus.Sending) OrganicColors.accent else OrganicColors.neutral200)
+                .then(if (canAdd) Modifier.clickable(role = Role.Button, onClick = onAdd) else Modifier)
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             Text(
-                text = if (invited) "✓" else actionLabel,
+                text = stringResource(
+                    when (reader.status) {
+                        AddStatus.Requested -> Res.string.invite_requested
+                        AddStatus.Friends -> Res.string.invite_already_friends
+                        else -> Res.string.invite_add
+                    }
+                ),
                 fontFamily = organicBodyFontFamily(),
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
-                color = if (invited) OrganicColors.neutral600 else actionTextColor
+                color = if (canAdd || reader.status == AddStatus.Sending) Color.White else OrganicColors.neutral700
             )
         }
     }

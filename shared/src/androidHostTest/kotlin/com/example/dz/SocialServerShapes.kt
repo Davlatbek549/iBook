@@ -77,4 +77,24 @@ internal object SocialServerShapes {
 
     /** A blank or over-long text, refused by bean validation. */
     const val MESSAGE_INVALID = """{"code":"ValidationFailed","message":"Message text is required","fieldErrors":{"text":"Message text is required"}}"""
+
+    /** `GET /friends/suggested`: `SuggestedUsersResponse`, a list of `FriendSummary`. */
+    val SUGGESTED = """
+        {"users":[
+          {"id":"$ROSA_ID","name":"Rosa Iqbal","avatarUrl":null},
+          {"id":"f1a6c3e8-2b9d-4e7a-a5c0-3d8b6f1e9c24","name":"Tomas Élan","avatarUrl":"https://cdn.example.com/u/tomas.jpg"}
+        ]}
+    """.trimIndent()
+
+    /** `POST /friends/requests`, 201: the new request, from me. */
+    val REQUEST_SENT = """
+        {"id":"d9e2b5a7-4c1f-4b83-9e6d-0a7c3f5b2e81","fromUser":{"id":"$ME_ID","name":"Amelia Hart","avatarUrl":null},
+         "createdAt":"2026-12-01T10:00:00.000001Z"}
+    """.trimIndent()
+
+    // `FriendException` refusals, as `ApiExceptionHandler.handleFriend` writes them.
+    const val ALREADY_PENDING = """{"code":"AlreadyPending","message":"A friend request is already pending between you two","fieldErrors":null}"""
+    const val ALREADY_FRIENDS = """{"code":"AlreadyFriends","message":"You're already friends with this user","fieldErrors":null}"""
+    const val SELF_REQUEST = """{"code":"SelfRequest","message":"You can't send a friend request to yourself","fieldErrors":null}"""
+    const val USER_NOT_FOUND = """{"code":"UserNotFound","message":"Profile not found","fieldErrors":null}"""
 }

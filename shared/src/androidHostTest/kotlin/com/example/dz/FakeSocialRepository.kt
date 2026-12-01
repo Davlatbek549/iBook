@@ -4,13 +4,22 @@ import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.FriendRequest
+import com.example.dz.domain.model.SocialUser
 import com.example.dz.domain.repository.SocialRepository
 
 /** Answers with whatever the test set; counts the loads and records every answer to a request. */
 internal class FakeSocialRepository(
     var friends: AppResult<List<Friend>> = AppResult.Success(emptyList()),
     var requests: AppResult<List<FriendRequest>> = AppResult.Success(emptyList()),
+    var suggested: AppResult<List<SocialUser>> = AppResult.Success(emptyList()),
 ) : SocialRepository {
+    /** Every friend request sent, by the id it was sent to. */
+    val requestsSent = mutableListOf<String>()
+
+    /** What sending a friend request answers with. */
+    var sendAnswer: AppResult<Unit> = AppResult.Success(Unit)
+    var suggestedLoads = 0
+
     var friendLoads = 0
     var requestLoads = 0
     val answered = mutableListOf<String>()
@@ -28,7 +37,15 @@ internal class FakeSocialRepository(
             ?.let { AppResult.Success(it) }
             ?: AppResult.Error(AppError.NotFound)
 
-    override suspend fun inviteFriend(contactId: String): AppResult<Unit> = AppResult.Success(Unit)
+    override suspend fun getSuggestedReaders(): AppResult<List<SocialUser>> {
+        suggestedLoads++
+        return suggested
+    }
+
+    override suspend fun sendFriendRequest(userId: String): AppResult<Unit> {
+        requestsSent += userId
+        return sendAnswer
+    }
 
     override suspend fun getFriendRequests(): AppResult<List<FriendRequest>> {
         requestLoads++

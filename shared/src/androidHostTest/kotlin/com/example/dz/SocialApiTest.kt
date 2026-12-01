@@ -8,6 +8,11 @@ import com.example.dz.data.remote.api.createAuthHttpClient
 import com.example.dz.data.repository.RemoteSocialRepository
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.FriendRequest
+import com.example.dz.domain.model.SocialUser
+import io.ktor.http.content.TextContent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -38,7 +43,7 @@ class SocialApiTest {
         handler: suspend MockRequestHandleScope.(HttpRequestData) -> io.ktor.client.request.HttpResponseData,
     ): Pair<RemoteSocialRepository, () -> Unit> {
         val client = createAuthHttpClient(local, ApiConfig(baseUrl), MockEngine(handler))
-        return RemoteSocialRepository(KtorSocialApi(client, baseUrl), local) to { client.close() }
+        return RemoteSocialRepository(KtorSocialApi(client, baseUrl)) to { client.close() }
     }
 
     @Test
@@ -199,5 +204,67 @@ class SocialApiTest {
         close()
         assertEquals(AppResult.Error(AppError.NotFound), accepted)
         assertEquals(AppResult.Error(AppError.NotFound), declined)
+    }
+
+    @Test
+    fun `suggested readers are read from the server's users list`() = runBlocking {
+        var path: String? = null
+        val (repo, close) = repository { request ->
+            path = request.url.encodedPath
+            respond(SocialServerShapes.SUGGESTED, HttpStatusCode.OK, json)
+        }
+        val users = assertIs<AppResult.Success<List<SocialUser>>>(repo.getSuggestedReaders()).data
+        close()
+
+        assertEquals("/api/v1/friends/suggested", path)
+        assertEquals(listOf("Rosa Iqbal", "Tomas Élan"), users.map { it.name })
+        assertEquals("https://cdn.example.com/u/tomas.jpg", users[1].avatarUrl)
+    }
+
+    @Test
+    fun `adding someone posts their id as targetUserId and takes the 201 as sent`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond(SocialServerShapes.REQUEST_SENT, HttpStatusCode.Created, json)
+        }
+        val result = repo.sendFriendRequest(SocialServerShapes.ROSA_ID)
+        close()
+
+        assertEquals(AppResult.Success(Unit), result)
+        assertEquals(HttpMethod.Post, seen.single().method)
+        assertEquals("/api/v1/friends/requests", seen.single().url.encodedPath)
+        val body = Json.parseToJsonElement((seen.single().body as TextContent).text).jsonObject
+        assertEquals(setOf("targetUserId"), body.keys)
+        assertEquals(SocialServerShapes.ROSA_ID, body.getValue("targetUserId").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `a refused request says why, by the server's own code`() = runBlocking {
+        val answers = ArrayDeque(
+            listOf(
+                HttpStatusCode.Conflict to SocialServerShapes.ALREADY_PENDING,
+                HttpStatusCode.Conflict to SocialServerShapes.ALREADY_FRIENDS,
+                HttpStatusCode.BadRequest to SocialServerShapes.SELF_REQUEST,
+                HttpStatusCode.NotFound to SocialServerShapes.USER_NOT_FOUND,
+            )
+        )
+        val (repo, close) = repository {
+            val (status, body) = answers.removeFirst()
+            respond(body, status, json)
+        }
+        val results = List(4) { repo.sendFriendRequest("someone") }
+        close()
+
+        assertEquals(
+            listOf<AppResult<Unit>>(
+                AppResult.Error(AppError.FriendRequest(AppError.FriendRequestReason.AlreadyPending)),
+                AppResult.Error(AppError.FriendRequest(AppError.FriendRequestReason.AlreadyFriends)),
+                AppResult.Error(AppError.FriendRequest(AppError.FriendRequestReason.SelfRequest)),
+                // Not one of the friend codes: mapped by status, as every other call is.
+                AppResult.Error(AppError.NotFound),
+            ),
+            results,
+        )
     }
 }

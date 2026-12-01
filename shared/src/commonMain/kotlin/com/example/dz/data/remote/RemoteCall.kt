@@ -23,6 +23,12 @@ class AuthBackendException(val reason: AppError.AuthReason) : Exception(reason.n
 class ProfileBackendException(val reason: AppError.ProfileReason) : Exception(reason.name)
 
 /**
+ * Thrown when dz-server refuses a friend request because of where the two readers already stand
+ * (a request pending, already friends, ...). [runRemote] maps it to [AppError.FriendRequest].
+ */
+class FriendRequestBackendException(val reason: AppError.FriendRequestReason) : Exception(reason.name)
+
+/**
  * Runs a remote call and maps transport / HTTP failures onto [AppError] so repositories can
  * return a uniform [AppResult] without leaking Ktor exceptions into the domain layer.
  *
@@ -39,6 +45,8 @@ suspend fun <T> runRemote(block: suspend () -> T): AppResult<T> =
         AppResult.Error(AppError.Auth(error.reason))
     } catch (error: ProfileBackendException) {
         AppResult.Error(AppError.Profile(error.reason))
+    } catch (error: FriendRequestBackendException) {
+        AppResult.Error(AppError.FriendRequest(error.reason))
     } catch (error: ResponseException) {
         AppResult.Error(
             when (error.response.status.value) {

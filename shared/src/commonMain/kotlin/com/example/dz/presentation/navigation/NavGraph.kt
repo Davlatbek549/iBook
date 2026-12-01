@@ -1225,18 +1225,19 @@ fun DZNavGraph() {
 
             composable(Routes.NO_FRIENDS) {
                 val noFriendsViewModel = koinViewModel<NoFriendsViewModel>()
+                val noFriendsState by noFriendsViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(noFriendsViewModel) {
                     noFriendsViewModel.effects.collect { effect ->
                         when (effect) {
                             NoFriendsEffect.NavigateBack -> navController.popBackStack()
-                            NoFriendsEffect.NavigateToFriends -> navController.navigate(Routes.FRIEND_LIST)
                             NoFriendsEffect.NavigateToInvite -> navController.navigate(Routes.INVITE_FRIENDS)
                         }
                     }
                 }
 
                 NoFriendsScreen(
+                    uiState = noFriendsState,
                     onEvent = noFriendsViewModel::onEvent
                 )
             }
