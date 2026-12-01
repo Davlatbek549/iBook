@@ -10,6 +10,9 @@ import com.example.dz.domain.usecase.user.CheckUsernameUseCase
 import com.example.dz.domain.usecase.user.GetEditableProfileUseCase
 import com.example.dz.domain.usecase.user.SaveEditableProfileUseCase
 import com.example.dz.domain.usecase.user.SaveProfileImageUseCase
+import com.example.dz.domain.usecase.user.StartEmailChangeUseCase
+import com.example.dz.domain.usecase.user.ConfirmEmailChangeUseCase
+import com.example.dz.presentation.profile.change_email.ChangeEmailViewModel
 import com.example.dz.data.sync.ReadingDataSync
 import com.example.dz.data.repository.SyncedLibraryRepository
 import com.example.dz.data.repository.SyncedCollectionRepository
@@ -202,6 +205,8 @@ val coreModule = module {
     factory { SaveEditableProfileUseCase(get()) }
     factory { CheckUsernameUseCase(get()) }
     factory { SaveProfileImageUseCase(get()) }
+    factory { StartEmailChangeUseCase(get()) }
+    factory { ConfirmEmailChangeUseCase(get()) }
     single<SocialRepository> { SocialRepositoryImpl(get()) }
     single<ChatRepository> { ChatRepositoryImpl(get()) }
     single<NotificationRepository> { NotificationRepositoryImpl(get()) }
@@ -228,6 +233,9 @@ val coreModule = module {
     single<SearchHistoryRepository> { LocalSearchHistoryRepository(get()) }
 
     factory { EditProfileViewModel(get(), get(), get(), get()) }
+    factory { (currentEmail: String, asksPassword: Boolean) ->
+        ChangeEmailViewModel(currentEmail, asksPassword, get(), get())
+    }
     factory { LoginUseCase(get()) }
     factory { SignUpUseCase(get()) }
     factory { SignInWithGoogleUseCase(get()) }

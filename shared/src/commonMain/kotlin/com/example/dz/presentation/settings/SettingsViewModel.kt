@@ -68,6 +68,7 @@ class SettingsViewModel(
                 viewModelScope.launch { showSession() }
             }
             SettingsEvent.ProfileUpdatedShown -> _uiState.update { it.copy(showProfileUpdated = false) }
+            SettingsEvent.AccountChanged -> viewModelScope.launch { showSession() }
             SettingsEvent.TypeAndThemeClicked,
             SettingsEvent.DownloadsClicked,
             SettingsEvent.HelpClicked,

@@ -90,4 +90,17 @@ private class InMemoryProfiles : ProfileRepository {
         profile = if (image == ProfileImage.Photo) profile.copy(avatarUrl = null) else profile.copy(bannerUrl = null)
         return AppResult.Success(profile)
     }
+
+    /** Any code moves the account, so the flow can be walked through without a mailbox. */
+    private var pendingEmail: String? = null
+
+    override suspend fun startEmailChange(newEmail: String, currentPassword: String?): AppResult<Unit> {
+        pendingEmail = newEmail
+        return AppResult.Success(Unit)
+    }
+
+    override suspend fun confirmEmailChange(code: String): AppResult<EditableProfile> {
+        profile = profile.copy(email = pendingEmail ?: profile.email, emailVerified = true)
+        return AppResult.Success(profile)
+    }
 }

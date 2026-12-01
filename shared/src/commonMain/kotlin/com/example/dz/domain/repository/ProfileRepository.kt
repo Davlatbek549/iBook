@@ -25,4 +25,13 @@ interface ProfileRepository {
 
     /** Takes [image] off the profile. Returns the profile as stored after. */
     suspend fun removeImage(image: ProfileImage): AppResult<EditableProfile>
+
+    /**
+     * Mails a code to [newEmail]. [currentPassword] is required when the account has one and null
+     * when it does not. Asking again replaces the earlier code, for the same address or another.
+     */
+    suspend fun startEmailChange(newEmail: String, currentPassword: String?): AppResult<Unit>
+
+    /** Spends [code] and moves the account to the new address. Returns the profile as stored after. */
+    suspend fun confirmEmailChange(code: String): AppResult<EditableProfile>
 }

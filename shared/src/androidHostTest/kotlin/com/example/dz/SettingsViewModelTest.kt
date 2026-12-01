@@ -125,4 +125,19 @@ class SettingsViewModelTest {
     private object NoDeviceData : DeviceDataRepository {
         override suspend fun eraseAccountData() = Unit
     }
+
+    @Test
+    fun `back from an email change shows the new address, without saying the profile was saved`() = runTest(dispatcher) {
+        val local = signedIn()
+        val vm = viewModel(local, FakeProfileRepository())
+        advanceUntilIdle()
+        assertEquals("amelia@hart.co", vm.uiState.value.email)
+
+        local.saveUserSession("u1", "Amelia Hart", "amelia@new.co", "access", "refresh", true)
+        vm.onEvent(SettingsEvent.AccountChanged)
+        advanceUntilIdle()
+
+        assertEquals("amelia@new.co", vm.uiState.value.email)
+        assertEquals(false, vm.uiState.value.showProfileUpdated)
+    }
 }

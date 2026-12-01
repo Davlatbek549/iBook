@@ -29,6 +29,8 @@ data class EditProfileUiState(
     val crop: PhotoCrop? = null,
     /** The last pick could not be read as a picture. Cleared by the next edit or sheet. */
     val photoUnreadable: Boolean = false,
+    /** Back from Change email this visit; the email row says the new address is in use. */
+    val emailJustChanged: Boolean = false,
     val isSaving: Boolean = false,
     val saveError: String? = null,
     val sheet: EditProfileSheet? = null,

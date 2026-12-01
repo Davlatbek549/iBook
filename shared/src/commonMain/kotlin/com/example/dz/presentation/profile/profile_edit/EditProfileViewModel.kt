@@ -124,6 +124,27 @@ class EditProfileViewModel(
             }
             EditProfileEvent.DialogDismissed -> _uiState.update { it.copy(dialog = null) }
             EditProfileEvent.RetryLoad -> load()
+            EditProfileEvent.ChangeEmailClicked -> openChangeEmail()
+            is EditProfileEvent.EmailChanged -> onEmailChanged(event.email)
+        }
+    }
+
+    private fun openChangeEmail() {
+        val saved = _uiState.value.saved ?: return
+        emit(EditProfileEffect.OpenChangeEmail(saved.email.orEmpty(), asksPassword = saved.hasPassword))
+    }
+
+    /**
+     * The change is already made on the server, so it goes into [EditProfileUiState.saved] as well
+     * as the draft: it is not something Save still has to send, and must not count as unsaved.
+     */
+    private fun onEmailChanged(email: String) {
+        _uiState.update { state ->
+            state.copy(
+                saved = state.saved?.copy(email = email, emailVerified = true),
+                draft = state.draft.copy(email = email, emailVerified = true),
+                emailJustChanged = true,
+            )
         }
     }
 

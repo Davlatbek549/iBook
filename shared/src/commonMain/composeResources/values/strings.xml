@@ -873,7 +873,19 @@ Try searching through your social networks</string>
     <string name="ep_email_label">Email</string>
     <string name="ep_email_verified">Verified</string>
     <string name="ep_email_change">Change</string>
-    <string name="ep_email_soon">Changing your email is coming soon.</string>
+    <!-- Change email (from Edit Profile's email row) -->
+    <string name="ce_title">Change your email</string>
+    <string name="ce_copy_prefix">We’ll send a code to your new address. Until you enter it, you keep signing in with </string>
+    <string name="ce_new_email_label">New email</string>
+    <string name="ce_password_label">Current password</string>
+    <string name="ce_password_hint">So nobody else can move your account.</string>
+    <string name="ce_send">Send code</string>
+    <string name="ce_sending">Sending&#8230;</string>
+    <string name="ce_code_title">Check your new inbox</string>
+    <string name="ce_code_copy_prefix">Enter the 6-digit code we sent to </string>
+    <string name="ce_confirm">Change email</string>
+    <string name="ce_confirming">Changing&#8230;</string>
+    <string name="ep_email_changed">Email changed. Use it next time you sign in.</string>
     <string name="ep_phone_label">Phone number · optional</string>
     <string name="ep_phone_hint">Add a number</string>
     <string name="ep_phone_country">Country code %1$s, %2$s. Change</string>

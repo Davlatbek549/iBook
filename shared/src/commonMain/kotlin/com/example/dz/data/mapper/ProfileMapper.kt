@@ -28,6 +28,7 @@ object ProfileMapper {
         username = dto.user.username,
         email = dto.user.email,
         emailVerified = dto.user.emailVerified,
+        hasPassword = dto.user.hasPassword,
         avatarUrl = dto.user.avatarUrl,
         bannerUrl = dto.user.bannerUrl,
         bio = dto.bio,

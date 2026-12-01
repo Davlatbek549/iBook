@@ -35,5 +35,10 @@ internal fun AppError.toPresentationMessage(): String =
             AppError.ProfileReason.ImageTooSmall -> "That picture couldn't be used. Try another one."
             AppError.ProfileReason.ImageTooLarge -> "That picture is too large. Try a smaller one."
             AppError.ProfileReason.PhotosUnavailable -> "Photos can't be saved yet. Try again later."
+            AppError.ProfileReason.SameEmail -> "That's already your email."
+            AppError.ProfileReason.EmailTaken -> "Another account already uses that email."
+            AppError.ProfileReason.WrongPassword -> "That password isn't right."
+            AppError.ProfileReason.WrongCode -> "That code isn't right. Check it, or send a new one."
+            AppError.ProfileReason.TooManyAttempts -> "Too many tries. Wait a minute, then send a new code."
         }
     }

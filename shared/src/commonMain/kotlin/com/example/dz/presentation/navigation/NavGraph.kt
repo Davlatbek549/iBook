@@ -142,7 +142,12 @@ import com.example.dz.presentation.auth.verification.VerificationScreen
 import com.example.dz.presentation.auth.verification.VerificationViewModel
 import org.koin.mp.KoinPlatform
 import org.koin.core.parameter.parametersOf
+import com.example.dz.presentation.profile.change_email.ChangeEmailEffect
+import com.example.dz.presentation.profile.change_email.ChangeEmailEvent
+import com.example.dz.presentation.profile.change_email.ChangeEmailScreen
+import com.example.dz.presentation.profile.change_email.ChangeEmailViewModel
 import com.example.dz.presentation.profile.profile_edit.EditProfileEffect
+import com.example.dz.presentation.profile.profile_edit.EditProfileEvent
 import com.example.dz.presentation.profile.profile_edit.EditProfileScreen
 import com.example.dz.presentation.profile.profile_edit.EditProfileViewModel
 import com.example.dz.presentation.settings.SettingsEvent
@@ -183,6 +188,7 @@ fun DZNavGraph() {
         Routes.SETTINGS,
         Routes.PREMIUM_MEMBERSHIP,
         Routes.PROFILE_EDIT,
+        Routes.CHANGE_EMAIL,
         Routes.READING,
         Routes.PURCHASE_DETAILS,
         Routes.PURCHASE_RECEIPT,
@@ -945,6 +951,15 @@ fun DZNavGraph() {
                         settingsViewModel.onEvent(SettingsEvent.ProfileUpdated)
                     }
                 }
+                val accountChanged by settingsEntry.savedStateHandle
+                    .getStateFlow(ACCOUNT_CHANGED_RESULT, false)
+                    .collectAsStateWithLifecycle()
+                LaunchedEffect(accountChanged) {
+                    if (accountChanged) {
+                        settingsEntry.savedStateHandle[ACCOUNT_CHANGED_RESULT] = false
+                        settingsViewModel.onEvent(SettingsEvent.AccountChanged)
+                    }
+                }
 
                 LaunchedEffect(settingsViewModel) {
                     settingsViewModel.effects.collect { effect ->
@@ -966,20 +981,41 @@ fun DZNavGraph() {
                 )
             }
 
-            composable(Routes.PROFILE_EDIT) {
+            composable(Routes.PROFILE_EDIT) { editProfileEntry ->
                 val editProfileViewModel = koinViewModel<EditProfileViewModel>()
 
                 val uiState by editProfileViewModel.uiState
                     .collectAsStateWithLifecycle()
 
+                // Change email leaves the new address here on the way back. Read once, then
+                // cleared, so returning from anywhere else does not apply it again.
+                val changedEmail by editProfileEntry.savedStateHandle
+                    .getStateFlow<String?>(EMAIL_CHANGED_RESULT, null)
+                    .collectAsStateWithLifecycle()
+                LaunchedEffect(changedEmail) {
+                    changedEmail?.let { email ->
+                        editProfileEntry.savedStateHandle[EMAIL_CHANGED_RESULT] = null
+                        editProfileViewModel.onEvent(EditProfileEvent.EmailChanged(email))
+                    }
+                }
+
                 LaunchedEffect(editProfileViewModel) {
                     editProfileViewModel.effects.collect { effect ->
                         when (effect) {
-                            EditProfileEffect.NavigateBack -> navController.popBackStack()
+                            EditProfileEffect.NavigateBack -> {
+                                // Leaving without saving can still follow a change made on the
+                                // spot — a new email — which the screen behind has to pick up.
+                                if (editProfileViewModel.uiState.value.emailJustChanged) {
+                                    navController.previousBackStackEntry?.savedStateHandle?.set(ACCOUNT_CHANGED_RESULT, true)
+                                }
+                                navController.popBackStack()
+                            }
                             EditProfileEffect.Saved -> {
                                 navController.previousBackStackEntry?.savedStateHandle?.set(PROFILE_UPDATED_RESULT, true)
                                 navController.popBackStack()
                             }
+                            is EditProfileEffect.OpenChangeEmail ->
+                                navController.navigate(Routes.changeEmail(effect.currentEmail, effect.asksPassword))
                         }
                     }
                 }
@@ -988,6 +1024,36 @@ fun DZNavGraph() {
                     uiState = uiState,
                     onEvent = editProfileViewModel::onEvent,
                 )
+            }
+
+            composable(
+                Routes.CHANGE_EMAIL,
+                arguments = listOf(
+                    navArgument("password") { type = NavType.BoolType; defaultValue = true },
+                ),
+            ) { backStackEntry ->
+                val currentEmail = backStackEntry.stringArgument("email", "")
+                val asksPassword = backStackEntry.booleanArgument("password", true)
+                val changeEmailViewModel = koinChangeEmailViewModel(currentEmail, asksPassword)
+                val uiState by changeEmailViewModel.uiState.collectAsStateWithLifecycle()
+
+                // The system back gesture steps back through the flow like the arrow does, so it
+                // cannot skip from the code straight out of the screen.
+                SystemBackHandler(enabled = true) { changeEmailViewModel.onEvent(ChangeEmailEvent.BackClicked) }
+
+                LaunchedEffect(changeEmailViewModel) {
+                    changeEmailViewModel.effects.collect { effect ->
+                        when (effect) {
+                            ChangeEmailEffect.NavigateBack -> navController.popBackStack()
+                            is ChangeEmailEffect.Changed -> {
+                                navController.previousBackStackEntry?.savedStateHandle?.set(EMAIL_CHANGED_RESULT, effect.email)
+                                navController.popBackStack()
+                            }
+                        }
+                    }
+                }
+
+                ChangeEmailScreen(uiState = uiState, onEvent = changeEmailViewModel::onEvent)
             }
 
             composable(Routes.NOTIFICATIONS) {
@@ -1184,6 +1250,12 @@ private const val NEW_COLLECTION_ID = "new"
 /** Set on Settings' back-stack entry when Edit Profile saves, so Settings can say "Profile updated". */
 private const val PROFILE_UPDATED_RESULT = "profile_updated"
 
+/** Set on Edit Profile's back-stack entry when Change email finishes: the new address. */
+private const val EMAIL_CHANGED_RESULT = "email_changed"
+
+/** Set on Settings' back-stack entry when Edit Profile leaves after an email change, unsaved or not. */
+private const val ACCOUNT_CHANGED_RESULT = "account_changed"
+
 private val UnsafeRouteCharacters = Regex("[^A-Za-z0-9_-]+")
 
 private fun routeKey(value: String): String =
@@ -1234,6 +1306,14 @@ private fun koinPrePurchaseViewModel(bookId: String): PrePurchaseViewModel {
     val koin = remember { KoinPlatform.getKoin() }
     return viewModel(key = "pre-purchase-$bookId") {
         koin.get<PrePurchaseViewModel> { parametersOf(bookId) }
+    }
+}
+
+@Composable
+private fun koinChangeEmailViewModel(currentEmail: String, asksPassword: Boolean): ChangeEmailViewModel {
+    val koin = remember { KoinPlatform.getKoin() }
+    return viewModel(key = "change-email") {
+        koin.get<ChangeEmailViewModel> { parametersOf(currentEmail, asksPassword) }
     }
 }
 

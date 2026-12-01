@@ -115,6 +115,9 @@ class EditProfileViewModelTest {
             return AppResult.Success(profile)
         }
 
+        override suspend fun startEmailChange(newEmail: String, currentPassword: String?) = error("unused")
+        override suspend fun confirmEmailChange(code: String) = error("unused")
+
         private fun EditableProfile.withPicture(image: ProfileImage, url: String?) =
             if (image == ProfileImage.Photo) copy(avatarUrl = url) else copy(bannerUrl = url)
     }
@@ -581,5 +584,34 @@ class EditProfileViewModelTest {
         assertEquals(listOf("fields", "upload Banner", "upload Banner"), repository.calls)
         assertFalse(vm.uiState.value.hasChanges)
         assertEquals(listOf<EditProfileEffect>(EditProfileEffect.Saved), effects)
+    }
+
+    @Test
+    fun `Change opens the email flow, asking for a password only when there is one`() = runTest(dispatcher) {
+        val (vm, effects) = viewModel(FakeProfileRepository(amelia))
+        vm.onEvent(EditProfileEvent.ChangeEmailClicked)
+        advanceUntilIdle()
+
+        val (google, googleEffects) = viewModel(FakeProfileRepository(amelia.copy(hasPassword = false)))
+        google.onEvent(EditProfileEvent.ChangeEmailClicked)
+        advanceUntilIdle()
+
+        assertEquals(listOf<EditProfileEffect>(EditProfileEffect.OpenChangeEmail(amelia.email.orEmpty(), true)), effects)
+        assertEquals(listOf<EditProfileEffect>(EditProfileEffect.OpenChangeEmail(amelia.email.orEmpty(), false)), googleEffects)
+    }
+
+    @Test
+    fun `a finished email change shows the new address without counting as unsaved`() = runTest(dispatcher) {
+        val (vm, _) = viewModel(FakeProfileRepository(amelia))
+        vm.onEvent(EditProfileEvent.BioChanged("Slow mornings, long novels"))
+
+        vm.onEvent(EditProfileEvent.EmailChanged("amelia@new.co"))
+
+        val state = vm.uiState.value
+        assertEquals("amelia@new.co", state.draft.email)
+        assertTrue(state.draft.emailVerified)
+        assertTrue(state.emailJustChanged)
+        // Only the bio is still waiting for Save.
+        assertEquals(listOf(ProfileField.Bio), state.changedFields)
     }
 }
