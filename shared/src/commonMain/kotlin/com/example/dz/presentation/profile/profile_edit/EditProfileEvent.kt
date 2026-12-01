@@ -48,6 +48,12 @@ sealed interface EditProfileEvent {
     data class CountryPicked(val code: String) : EditProfileEvent
     data object SheetDismissed : EditProfileEvent
 
+    // Email
+    data object ChangeEmailClicked : EditProfileEvent
+
+    /** Back from Change email: the account now signs in with [email]. */
+    data class EmailChanged(val email: String) : EditProfileEvent
+
     // Saving and leaving
     data object SaveClicked : EditProfileEvent
     data object OneTimeConfirmed : EditProfileEvent

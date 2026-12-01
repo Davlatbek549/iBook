@@ -74,6 +74,8 @@ class ProfileViewModelTest {
         override suspend fun checkUsername(username: String): AppResult<UsernameAvailability> = error("unused")
         override suspend fun uploadImage(image: ProfileImage, jpeg: ByteArray) = error("unused")
         override suspend fun removeImage(image: ProfileImage) = error("unused")
+        override suspend fun startEmailChange(newEmail: String, currentPassword: String?) = error("unused")
+        override suspend fun confirmEmailChange(code: String) = error("unused")
     }
 
     private object NoGoals : GoalRepository {

@@ -44,6 +44,22 @@ sealed interface AppError {
 
         /** The server has nowhere to keep photos yet (no storage configured). */
         PhotosUnavailable,
+
+        // Changing the email.
+        /** The new address is the one the account already has. */
+        SameEmail,
+
+        /** Another account already signs in with the new address. */
+        EmailTaken,
+
+        /** The current password given for an email change is wrong. */
+        WrongPassword,
+
+        /** The code mailed to the new address is wrong, expired or already used. */
+        WrongCode,
+
+        /** Too many wrong codes, or another code asked for too soon. */
+        TooManyAttempts,
     }
 
     enum class AuthReason {

@@ -1,5 +1,6 @@
 package com.example.dz
 
+import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.data.local.LocalDataSourceImpl
 import com.example.dz.data.remote.api.ApiConfig
@@ -205,5 +206,41 @@ class SessionIdentityTest {
         val local = LocalDataSourceImpl(MapSettings())
         local.setUserProfileExtras(null, "  ", "STUDY", null)
         assertNull(local.getUserSpecialityKind())
+    }
+
+    @Test
+    fun `changing the email puts the new address in the session`() = runBlocking {
+        val moved = profileJson(photo).replace("\"email\":\"amelia@hart.co\"", "\"email\":\"amelia@new.co\"")
+        val engine = MockEngine { request ->
+            if (request.url.encodedPath.endsWith("/email/change")) {
+                respond("", HttpStatusCode.NoContent)
+            } else {
+                respond(moved, HttpStatusCode.OK, json)
+            }
+        }
+        val local = signedIn()
+        createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
+            val repository = RemoteProfileRepository(KtorProfileApi(client, baseUrl), local)
+
+            assertIs<AppResult.Success<Unit>>(repository.startEmailChange("amelia@new.co", "secret-pass"))
+            assertEquals("amelia@hart.co", local.getUserEmail())
+
+            repository.confirmEmailChange("123456")
+        }
+        assertEquals("amelia@new.co", local.getUserEmail())
+        assertEquals("access", local.getToken())
+    }
+
+    @Test
+    fun `an email change refused by the server comes back as its reason, not a lost session`() = runBlocking {
+        val engine = MockEngine {
+            respond("""{"code":"WrongCode","message":"That code is not right"}""", HttpStatusCode.BadRequest, json)
+        }
+        val local = signedIn()
+        val result = createAuthHttpClient(local, ApiConfig(baseUrl), engine).use { client ->
+            RemoteProfileRepository(KtorProfileApi(client, baseUrl), local).confirmEmailChange("000000")
+        }
+        assertEquals(AppResult.Error(AppError.Profile(AppError.ProfileReason.WrongCode)), result)
+        assertEquals("access", local.getToken())
     }
 }

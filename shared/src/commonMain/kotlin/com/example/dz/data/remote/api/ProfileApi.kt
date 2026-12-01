@@ -12,6 +12,7 @@ import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -30,6 +31,12 @@ interface ProfileApi {
     suspend fun uploadImage(image: ProfileImage, jpeg: ByteArray): ProfileResponseDto
 
     suspend fun removeImage(image: ProfileImage): ProfileResponseDto
+
+    /** Mails a code to [StartEmailChangeRequestDto.newEmail]. Nothing changes until it comes back. */
+    suspend fun startEmailChange(request: StartEmailChangeRequestDto)
+
+    /** Spends the code and moves the account to the new address. */
+    suspend fun confirmEmailChange(code: String): ProfileResponseDto
 }
 
 class KtorProfileApi(private val client: HttpClient, private val baseUrl: String) : ProfileApi {
@@ -76,6 +83,23 @@ class KtorProfileApi(private val client: HttpClient, private val baseUrl: String
 
     override suspend fun removeImage(image: ProfileImage): ProfileResponseDto =
         withProfileErrors { client.delete("$baseUrl/users/me/${image.path}").body() }
+
+    override suspend fun startEmailChange(request: StartEmailChangeRequestDto) {
+        withProfileErrors {
+            client.post("$baseUrl/users/me/email/change") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        }
+    }
+
+    override suspend fun confirmEmailChange(code: String): ProfileResponseDto =
+        withProfileErrors {
+            client.post("$baseUrl/users/me/email/change/confirm") {
+                contentType(ContentType.Application.Json)
+                setBody(ConfirmEmailChangeRequestDto(code))
+            }.body()
+        }
 
     private val ProfileImage.path: String
         get() = when (this) {
@@ -135,6 +159,8 @@ data class ProfileUserDto(
     val username: String? = null,
     val avatarUrl: String? = null,
     val bannerUrl: String? = null,
+    /** Absent from an older server. Assumed, so the password is asked for rather than skipped. */
+    val hasPassword: Boolean = true,
 )
 
 @Serializable
@@ -173,3 +199,13 @@ data class UsernameAvailabilityDto(
     val reason: String? = null,
     val suggestions: List<String> = emptyList(),
 )
+
+/** [currentPassword] is left out for an account with no password, made through Google. */
+@Serializable
+data class StartEmailChangeRequestDto(
+    val newEmail: String,
+    val currentPassword: String? = null,
+)
+
+@Serializable
+data class ConfirmEmailChangeRequestDto(val code: String)

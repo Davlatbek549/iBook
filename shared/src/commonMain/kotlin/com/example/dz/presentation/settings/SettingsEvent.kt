@@ -21,4 +21,10 @@ sealed interface SettingsEvent {
     /** Edit Profile saved and came back here: reload the account card and say so. */
     data object ProfileUpdated : SettingsEvent
     data object ProfileUpdatedShown : SettingsEvent
+
+    /**
+     * Back from Edit Profile after a change made outside Save — a new email. The account card
+     * reloads from the session, which already holds it, without saying "Profile updated".
+     */
+    data object AccountChanged : SettingsEvent
 }

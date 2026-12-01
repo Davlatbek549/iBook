@@ -97,7 +97,7 @@ import dz.shared.generated.resources.ep_dob_hint
 import dz.shared.generated.resources.ep_dob_label
 import dz.shared.generated.resources.ep_email_change
 import dz.shared.generated.resources.ep_email_label
-import dz.shared.generated.resources.ep_email_soon
+import dz.shared.generated.resources.ep_email_changed
 import dz.shared.generated.resources.ep_email_verified
 import dz.shared.generated.resources.ep_gender_hint
 import dz.shared.generated.resources.ep_gender_label
@@ -409,8 +409,15 @@ private fun Form(uiState: EditProfileUiState, onEvent: (EditProfileEvent) -> Uni
         )
 
         Field(label = stringResource(Res.string.ep_email_label)) {
-            EmailRow(email = draft.email.orEmpty(), verified = draft.emailVerified)
-            OrganicHelperText(stringResource(Res.string.ep_email_soon))
+            EmailRow(
+                email = draft.email.orEmpty(),
+                verified = draft.emailVerified,
+                onChange = { onEvent(EditProfileEvent.ChangeEmailClicked) },
+                enabled = enabled,
+            )
+            if (uiState.emailJustChanged) {
+                OrganicHelperText(stringResource(Res.string.ep_email_changed), tone = OrganicHelperTone.Success)
+            }
         }
 
         Field(label = stringResource(Res.string.ep_phone_label)) {
@@ -549,7 +556,7 @@ private fun UsernameField(uiState: EditProfileUiState, onEvent: (EditProfileEven
 }
 
 @Composable
-private fun EmailRow(email: String, verified: Boolean) {
+private fun EmailRow(email: String, verified: Boolean, onChange: () -> Unit, enabled: Boolean) {
     val body = organicBodyFontFamily()
     Row(
         modifier = Modifier
@@ -591,10 +598,14 @@ private fun EmailRow(email: String, verified: Boolean) {
                 )
             }
         }
-        // Drawn but switched off: changing an address needs a code flow the server does not have yet.
+        // A code goes to the new address before anything changes, so this opens its own screen
+        // rather than editing the address in place.
         Text(
             text = stringResource(Res.string.ep_email_change),
-            modifier = Modifier.alpha(0.45f),
+            modifier = Modifier
+                .clip(RoundedCornerShape(OrganicShape.pill))
+                .clickable(enabled = enabled, role = Role.Button, onClick = onChange)
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             fontFamily = body,
             fontWeight = FontWeight.Bold,
             fontSize = 14.sp,

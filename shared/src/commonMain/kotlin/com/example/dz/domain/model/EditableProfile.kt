@@ -15,6 +15,11 @@ data class EditableProfile(
     val username: String? = null,
     val email: String? = null,
     val emailVerified: Boolean = false,
+    /**
+     * False for an account made through Google that never set a password. Changing the email
+     * asks for the current password only when there is one. Read-only: never sent back.
+     */
+    val hasPassword: Boolean = true,
     val avatarUrl: String? = null,
     val bannerUrl: String? = null,
     val bio: String? = null,
