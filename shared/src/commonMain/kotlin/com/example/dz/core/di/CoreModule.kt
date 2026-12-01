@@ -118,6 +118,9 @@ import com.example.dz.domain.usecase.search.GetRecentSearchesUseCase
 import com.example.dz.domain.usecase.search.SaveRecentSearchUseCase
 import com.example.dz.domain.usecase.social.GetFriendDetailsUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
+import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
+import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
+import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
 import com.example.dz.domain.usecase.social.InviteFriendUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.domain.usecase.user.UpdateProfileUseCase
@@ -288,6 +291,9 @@ val coreModule = module {
     factory { DeleteCollectionUseCase(get()) }
 
     factory { GetFriendsUseCase(get()) }
+    factory { GetFriendRequestsUseCase(get()) }
+    factory { AcceptFriendRequestUseCase(get()) }
+    factory { DeclineFriendRequestUseCase(get()) }
     factory { GetFriendDetailsUseCase(get()) }
     factory { InviteFriendUseCase(get()) }
 
@@ -349,7 +355,7 @@ val coreModule = module {
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { SettingsViewModel(get(), get(), get(), get(), get()) }
 
-    factory { FriendListViewModel(get()) }
+    factory { FriendListViewModel(get(), get(), get(), get()) }
     factory { (friendId: String) -> FriendDetailViewModel(friendId, get()) }
     factory { (friendId: String) -> ChatViewModel(friendId, get(), get(), get()) }
     factory { InviteFriendsViewModel(get()) }

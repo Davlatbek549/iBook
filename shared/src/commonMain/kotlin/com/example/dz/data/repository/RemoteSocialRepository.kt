@@ -6,6 +6,7 @@ import com.example.dz.data.mapper.SocialMapper
 import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.runRemote
 import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.FriendRequest
 import com.example.dz.domain.repository.SocialRepository
 
 /**
@@ -23,6 +24,15 @@ class RemoteSocialRepository(
 
     override suspend fun getFriendDetails(friendId: String): AppResult<Friend> =
         runRemote { SocialMapper.toDomain(api.friend(friendId)) }
+
+    override suspend fun getFriendRequests(): AppResult<List<FriendRequest>> =
+        runRemote { api.friendRequests().map(SocialMapper::toDomain) }
+
+    override suspend fun acceptFriendRequest(requestId: String): AppResult<Friend> =
+        runRemote { SocialMapper.toDomain(api.acceptRequest(requestId)) }
+
+    override suspend fun declineFriendRequest(requestId: String): AppResult<Unit> =
+        runRemote { api.declineRequest(requestId) }
 
     // Still the old local stand-in for an invite; Add friends replaces it with a real request.
     override suspend fun inviteFriend(contactId: String): AppResult<Unit> {

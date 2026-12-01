@@ -37,4 +37,20 @@ internal object SocialServerShapes {
 
     /** What `ApiExceptionHandler` answers for a friend that is not one. */
     const val FRIEND_NOT_FOUND = """{"code":"FriendNotFound","message":"Not friends with this user","fieldErrors":null}"""
+
+    const val ROSA_ID = "0e9d4b8a-6f21-4c3e-b5a7-91d2c8e4f6a3"
+    const val REQUEST_ID = "c4f8a2e1-7d3b-4a96-8e05-b1f6d9c2a7e8"
+
+    /** One pending request, from Rosa, sent at 08:02:11.5 UTC. */
+    val FRIEND_REQUESTS = """
+        {"requests":[
+          {"id":"$REQUEST_ID","fromUser":{"id":"$ROSA_ID","name":"Rosa Iqbal","avatarUrl":null},
+           "createdAt":"2026-12-01T08:02:11.500194Z"}
+        ]}
+    """.trimIndent()
+
+    /** What accepting Rosa's request answers with: Rosa, now a friend, with nothing open. */
+    val ROSA = """{"id":"$ROSA_ID","name":"Rosa Iqbal","avatarUrl":null,"isOnline":false,"currentBook":null}"""
+
+    const val REQUEST_NOT_FOUND = """{"code":"FriendRequestNotFound","message":"Friend request not found","fieldErrors":null}"""
 }

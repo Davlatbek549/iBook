@@ -4,6 +4,11 @@ import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.domain.model.Book
 import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.FriendRequest
+import com.example.dz.domain.model.SocialUser
+import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
+import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
+import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
 import com.example.dz.presentation.social.friends.FriendListEvent
 import com.example.dz.presentation.social.friends.FriendListViewModel
@@ -40,9 +45,19 @@ class FriendListViewModelTest {
     private val jonas = Friend(id = "jonas", name = "Jonas Vlk", currentBook = Book("b2", "Mexican Gothic"), currentBookProgressPercent = 9)
     private val sena = Friend(id = "sena", name = "Sena Aydin")
 
+    private val fromRosa = FriendRequest("r1", SocialUser("rosa", "Rosa Iqbal"), Instant.parse("2026-12-01T08:00:00Z"))
+    private val fromTomas = FriendRequest("r2", SocialUser("tomas", "Tomas Élan"), Instant.parse("2026-11-30T08:00:00Z"))
+
+    private fun viewModel(social: FakeSocialRepository) = FriendListViewModel(
+        GetFriendsUseCase(social),
+        GetFriendRequestsUseCase(social),
+        AcceptFriendRequestUseCase(social),
+        DeclineFriendRequestUseCase(social),
+    )
+
     @Test
     fun `friends split on whether the server sent a current book`() = runTest(dispatcher) {
-        val vm = FriendListViewModel(GetFriendsUseCase(FakeSocialRepository(AppResult.Success(listOf(maya, sena, jonas)))))
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya, sena, jonas))))
         assertTrue(vm.uiState.value.isFirstLoad)
         advanceUntilIdle()
 
@@ -57,7 +72,7 @@ class FriendListViewModelTest {
     @Test
     fun `search narrows the loaded list without asking the server again`() = runTest(dispatcher) {
         val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena, jonas)))
-        val vm = FriendListViewModel(GetFriendsUseCase(social))
+        val vm = viewModel(social)
         advanceUntilIdle()
 
         vm.onEvent(FriendListEvent.QueryChanged("  sEnA "))
@@ -70,7 +85,7 @@ class FriendListViewModelTest {
     @Test
     fun `a failed load shows the error, and retry loads again`() = runTest(dispatcher) {
         val social = FakeSocialRepository(AppResult.Error(AppError.Timeout))
-        val vm = FriendListViewModel(GetFriendsUseCase(social))
+        val vm = viewModel(social)
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.showsError)
@@ -88,9 +103,107 @@ class FriendListViewModelTest {
 
     @Test
     fun `no friends at all is the cue for the empty screen`() = runTest(dispatcher) {
-        val vm = FriendListViewModel(GetFriendsUseCase(FakeSocialRepository(AppResult.Success(emptyList()))))
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(emptyList())))
         assertFalse(vm.uiState.value.isEmpty)
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `waiting requests fill the banner, and keep an account with no friends off the empty screen`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(emptyList()), AppResult.Success(listOf(fromRosa, fromTomas))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Rosa Iqbal", "Tomas Élan"), vm.uiState.value.requests.map { it.fromName })
+        assertEquals(fromRosa.sentAt.toEpochMilliseconds(), vm.uiState.value.requests[0].sentAtMillis)
+        assertFalse(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `accepting reloads both the list and the banner from the server`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena)), AppResult.Success(listOf(fromRosa, fromTomas)))
+        val vm = viewModel(social)
+        advanceUntilIdle()
+        vm.onEvent(FriendListEvent.ReviewRequestsClicked)
+
+        vm.onEvent(FriendListEvent.AcceptRequestClicked("r1"))
+        assertEquals(setOf("r1"), vm.uiState.value.answeringRequestIds)
+        // A second tap while the first is on its way is not a second request.
+        vm.onEvent(FriendListEvent.AcceptRequestClicked("r1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("accept:r1"), social.answered)
+        assertEquals(2, social.friendLoads)
+        assertEquals(2, social.requestLoads)
+        assertEquals(listOf("sena", "rosa"), vm.uiState.value.quietLately.map { it.id })
+        assertEquals(listOf("r2"), vm.uiState.value.requests.map { it.id })
+        assertTrue(vm.uiState.value.isReviewingRequests)
+        assertEquals(emptySet(), vm.uiState.value.answeringRequestIds)
+    }
+
+    @Test
+    fun `declining the last request reloads and closes the sheet`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena)), AppResult.Success(listOf(fromRosa)))
+        val vm = viewModel(social)
+        advanceUntilIdle()
+        vm.onEvent(FriendListEvent.ReviewRequestsClicked)
+
+        vm.onEvent(FriendListEvent.DeclineRequestClicked("r1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("decline:r1"), social.answered)
+        assertEquals(listOf("sena"), vm.uiState.value.quietLately.map { it.id })
+        assertEquals(emptyList(), vm.uiState.value.requests)
+        assertFalse(vm.uiState.value.isReviewingRequests)
+    }
+
+    @Test
+    fun `a failed answer says why in the sheet and leaves the request to try again`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena)), AppResult.Success(listOf(fromRosa)))
+        val vm = viewModel(social)
+        advanceUntilIdle()
+        vm.onEvent(FriendListEvent.ReviewRequestsClicked)
+
+        social.answer = AppResult.Error(AppError.Network)
+        vm.onEvent(FriendListEvent.AcceptRequestClicked("r1"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.requestError!!.contains("connection"))
+        assertEquals(listOf("r1"), vm.uiState.value.requests.map { it.id })
+        assertTrue(vm.uiState.value.isReviewingRequests)
+        assertEquals(emptySet(), vm.uiState.value.answeringRequestIds)
+    }
+
+    @Test
+    fun `a request answered elsewhere is explained rather than called a connection problem`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena)), AppResult.Success(listOf(fromRosa)))
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        social.answer = AppResult.Error(AppError.NotFound)
+        vm.onEvent(FriendListEvent.DeclineRequestClicked("r1"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.requestError!!.contains("no longer waiting"))
+        assertEquals(2, social.requestLoads)
+    }
+
+    @Test
+    fun `requests that fail to load hide the banner but not the friends`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(sena)), AppResult.Error(AppError.Network)))
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), vm.uiState.value.requests)
+        assertNull(vm.uiState.value.errorMessage)
+        assertEquals(listOf("sena"), vm.uiState.value.quietLately.map { it.id })
+    }
+
+    @Test
+    fun `with no friends, requests that fail to load are the screen's error, not an empty roster`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(emptyList()), AppResult.Error(AppError.Timeout)))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showsError)
+        assertFalse(vm.uiState.value.isEmpty)
     }
 }

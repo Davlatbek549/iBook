@@ -336,6 +336,14 @@
     <string name="friends_reading_book">Reading %1$s</string>
     <string name="friends_no_book_open">No book open right now</string>
     <string name="friends_loading">Finding your friends</string>
+    <string name="friends_requests_count_one">1 friend request</string>
+    <string name="friends_requests_count_other">%1$d friend requests</string>
+    <string name="friends_requests_review">Review</string>
+    <string name="friends_requests_sheet_subtitle">Accepting adds them to your friends. Declining doesn't tell them.</string>
+    <string name="friends_request_accept">Accept</string>
+    <string name="friends_request_decline">Decline</string>
+    <string name="friends_request_sent_ago">Sent %1$s ago</string>
+    <string name="friends_request_sent_just_now">Sent just now</string>
     <string name="friends_read_ago">%1$s ago</string>
     <string name="friends_read_just_now">just now</string>
     <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>

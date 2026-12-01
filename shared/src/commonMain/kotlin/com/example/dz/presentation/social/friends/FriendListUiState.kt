@@ -1,10 +1,18 @@
 package com.example.dz.presentation.social.friends
 
 import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.FriendRequest
 
 data class FriendListUiState(
     val query: String = "",
     val friends: List<FriendRowUi> = emptyList(),
+    /** Requests waiting on the reader, newest first — the banner and the Review sheet. */
+    val requests: List<FriendRequestUi> = emptyList(),
+    val isReviewingRequests: Boolean = false,
+    /** Requests with an accept or decline on its way, whose buttons wait for the answer. */
+    val answeringRequestIds: Set<String> = emptySet(),
+    /** Why the last accept or decline failed, shown in the sheet. */
+    val requestError: String? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -18,13 +26,16 @@ data class FriendListUiState(
     val quietLately: List<FriendRowUi> get() = filtered.filter { it.currentBookTitle == null }
 
     /** Nothing loaded yet and nothing to show instead — the first load, not a reload. */
-    val isFirstLoad: Boolean get() = isLoading && friends.isEmpty()
+    val isFirstLoad: Boolean get() = isLoading && friends.isEmpty() && requests.isEmpty()
 
     /** A failed load with nothing from an earlier one to fall back on. */
     val showsError: Boolean get() = errorMessage != null && friends.isEmpty()
 
-    /** Load finished, no error, nothing there — the handoff's cue to hand off to NoFriends. */
-    val isEmpty: Boolean get() = !isLoading && errorMessage == null && friends.isEmpty()
+    /**
+     * Load finished, no error, nothing there — the handoff's cue to hand off to NoFriends. A
+     * waiting request counts as something: its banner is the way to a first friend.
+     */
+    val isEmpty: Boolean get() = !isLoading && errorMessage == null && friends.isEmpty() && requests.isEmpty()
 }
 
 data class FriendRowUi(
@@ -43,4 +54,21 @@ fun Friend.toFriendRowUi(): FriendRowUi =
         currentBookTitle = currentBook?.title,
         avatarUrl = avatarUrl,
         lastReadAtMillis = lastReadAt?.toEpochMilliseconds(),
+    )
+
+data class FriendRequestUi(
+    val id: String,
+    val fromId: String,
+    val fromName: String,
+    val fromAvatarUrl: String?,
+    val sentAtMillis: Long,
+)
+
+fun FriendRequest.toFriendRequestUi(): FriendRequestUi =
+    FriendRequestUi(
+        id = id,
+        fromId = from.id,
+        fromName = from.name,
+        fromAvatarUrl = from.avatarUrl,
+        sentAtMillis = sentAt.toEpochMilliseconds(),
     )

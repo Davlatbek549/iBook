@@ -68,6 +68,9 @@ import org.jetbrains.compose.resources.stringResource
  * last around, so those rows have no time at all rather than one that looks measured. "3 shared
  * shelves" has no source either and is left out.
  *
+ * Friend requests waiting on the reader sit in the banner under search; Review opens them in a
+ * sheet (see [FriendRequestsSheet]).
+ *
  * Geometry from `dz-all-screens.html`.
  */
 @Composable
@@ -78,7 +81,7 @@ fun FriendListScreen(
 ) {
     // Read once per composition of the screen, not per row: every "2h ago" on the list is measured
     // from the same moment.
-    val now = remember(uiState.friends) { currentEpochMillis() }
+    val now = remember(uiState.friends, uiState.requests) { currentEpochMillis() }
 
     OrganicScreen(modifier = modifier) {
         LazyColumn(
@@ -119,6 +122,16 @@ fun FriendListScreen(
                     onValueChange = { onEvent(FriendListEvent.QueryChanged(it)) },
                     modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                 )
+            }
+
+            if (uiState.requests.isNotEmpty()) {
+                item(key = "requests") {
+                    FriendRequestsBanner(
+                        requests = uiState.requests,
+                        onReview = { onEvent(FriendListEvent.ReviewRequestsClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
             }
 
             val errorMessage = uiState.errorMessage
@@ -180,6 +193,18 @@ fun FriendListScreen(
                     )
                 }
             }
+        }
+
+        if (uiState.isReviewingRequests && uiState.requests.isNotEmpty()) {
+            FriendRequestsSheet(
+                requests = uiState.requests,
+                answeringIds = uiState.answeringRequestIds,
+                error = uiState.requestError,
+                now = now,
+                onAccept = { onEvent(FriendListEvent.AcceptRequestClicked(it)) },
+                onDecline = { onEvent(FriendListEvent.DeclineRequestClicked(it)) },
+                onDismiss = { onEvent(FriendListEvent.RequestsDismissed) },
+            )
         }
     }
 }

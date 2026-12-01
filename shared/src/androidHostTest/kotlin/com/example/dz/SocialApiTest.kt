@@ -7,6 +7,7 @@ import com.example.dz.data.remote.api.KtorSocialApi
 import com.example.dz.data.remote.api.createAuthHttpClient
 import com.example.dz.data.repository.RemoteSocialRepository
 import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.FriendRequest
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
@@ -139,5 +140,64 @@ class SocialApiTest {
         close()
 
         assertEquals(emptyList(), assertIs<AppResult.Success<List<Friend>>>(second).data)
+    }
+
+    @Test
+    fun `pending requests are read with who sent them and when`() = runBlocking {
+        var path: String? = null
+        val (repo, close) = repository { request ->
+            path = request.url.encodedPath
+            respond(SocialServerShapes.FRIEND_REQUESTS, HttpStatusCode.OK, json)
+        }
+        val request = assertIs<AppResult.Success<List<FriendRequest>>>(repo.getFriendRequests()).data.single()
+        close()
+
+        assertEquals("/api/v1/friends/requests", path)
+        assertEquals(SocialServerShapes.REQUEST_ID, request.id)
+        assertEquals(SocialServerShapes.ROSA_ID, request.from.id)
+        assertEquals("Rosa Iqbal", request.from.name)
+        assertNull(request.from.avatarUrl)
+        assertEquals(Instant.parse("2026-12-01T08:02:11.500194Z"), request.sentAt)
+    }
+
+    @Test
+    fun `accepting posts to the request and answers with the new friend`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond(SocialServerShapes.ROSA, HttpStatusCode.OK, json)
+        }
+        val friend = assertIs<AppResult.Success<Friend>>(repo.acceptFriendRequest(SocialServerShapes.REQUEST_ID)).data
+        close()
+
+        assertEquals(HttpMethod.Post, seen.single().method)
+        assertEquals("/api/v1/friends/requests/${SocialServerShapes.REQUEST_ID}/accept", seen.single().url.encodedPath)
+        assertEquals("Rosa Iqbal", friend.name)
+        assertNull(friend.currentBook)
+    }
+
+    @Test
+    fun `declining posts to the request and takes the empty 204 as done`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond("", HttpStatusCode.NoContent)
+        }
+        val result = repo.declineFriendRequest(SocialServerShapes.REQUEST_ID)
+        close()
+
+        assertEquals(AppResult.Success(Unit), result)
+        assertEquals(HttpMethod.Post, seen.single().method)
+        assertEquals("/api/v1/friends/requests/${SocialServerShapes.REQUEST_ID}/decline", seen.single().url.encodedPath)
+    }
+
+    @Test
+    fun `answering a request that is no longer pending comes back as not found`() = runBlocking {
+        val (repo, close) = repository { respond(SocialServerShapes.REQUEST_NOT_FOUND, HttpStatusCode.NotFound, json) }
+        val accepted = repo.acceptFriendRequest("gone")
+        val declined = repo.declineFriendRequest("gone")
+        close()
+        assertEquals(AppResult.Error(AppError.NotFound), accepted)
+        assertEquals(AppResult.Error(AppError.NotFound), declined)
     }
 }
