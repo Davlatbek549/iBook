@@ -1079,7 +1079,7 @@ fun DZNavGraph() {
                     notificationsViewModel.effects.collect { effect ->
                         when (effect) {
                             NotificationsEffect.NavigateBack -> navController.popBackStack()
-                            is NotificationsEffect.NavigateToChat -> navigateBottomTab(Routes.FRIEND_LIST)
+                            NotificationsEffect.NavigateToFriends -> navigateBottomTab(Routes.FRIEND_LIST)
                         }
                     }
                 }

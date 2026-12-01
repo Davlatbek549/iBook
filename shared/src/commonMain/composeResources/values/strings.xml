@@ -382,6 +382,9 @@
     <string name="notif_today">Today</string>
     <string name="notif_earlier">Earlier</string>
     <string name="notif_time_ago">%1$s ago</string>
+    <string name="notif_just_now">just now</string>
+    <string name="notif_loading">Getting your notifications</string>
+    <string name="notif_mark_all_failed">%1$d couldn\'t be marked as read. Try Mark all read again.</string>
     <string name="notif_empty">Nothing here yet</string>
     <string name="po_review_title">Review your order</string>
     <string name="po_yours_forever">Ebook · yours forever</string>

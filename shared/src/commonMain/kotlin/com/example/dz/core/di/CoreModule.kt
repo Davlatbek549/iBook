@@ -6,6 +6,8 @@ import com.example.dz.data.remote.api.KtorReadingDataApi
 import com.example.dz.data.remote.api.KtorProfileApi
 import com.example.dz.data.remote.api.KtorSocialApi
 import com.example.dz.data.remote.api.ChatApi
+import com.example.dz.data.remote.api.KtorNotificationApi
+import com.example.dz.data.remote.api.NotificationApi
 import com.example.dz.data.remote.api.KtorChatApi
 import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.api.ProfileApi
@@ -48,7 +50,7 @@ import com.example.dz.data.repository.LocalReadingPositionRepository
 import com.example.dz.data.repository.LocalReviewRepository
 import com.example.dz.data.repository.LocalLibraryRepository
 import com.example.dz.data.repository.MembershipRepositoryImpl
-import com.example.dz.data.repository.NotificationRepositoryImpl
+import com.example.dz.data.repository.RemoteNotificationRepository
 import com.example.dz.data.repository.PaymentRepositoryImpl
 import com.example.dz.data.repository.RemoteAuthRepository
 import com.example.dz.data.repository.RemoteBookRepository
@@ -223,7 +225,8 @@ val coreModule = module {
     single<SocialRepository> { RemoteSocialRepository(get()) }
     single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
     single<ChatRepository> { RemoteChatRepository(get(), get()) }
-    single<NotificationRepository> { NotificationRepositoryImpl(get()) }
+    single<NotificationApi> { KtorNotificationApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<NotificationRepository> { RemoteNotificationRepository(get()) }
     single<MembershipRepository> { MembershipRepositoryImpl() }
     single<PaymentRepository> { PaymentRepositoryImpl(get(), get()) }
 

@@ -97,4 +97,27 @@ internal object SocialServerShapes {
     const val ALREADY_FRIENDS = """{"code":"AlreadyFriends","message":"You're already friends with this user","fieldErrors":null}"""
     const val SELF_REQUEST = """{"code":"SelfRequest","message":"You can't send a friend request to yourself","fieldErrors":null}"""
     const val USER_NOT_FOUND = """{"code":"UserNotFound","message":"Profile not found","fieldErrors":null}"""
+
+    /**
+     * `GET /notifications`, newest first, as `NotificationService.notify` writes them for a chat
+     * message and a friend request — plus a category this build has never heard of.
+     */
+    val NOTIFICATIONS = """
+        {"notifications":[
+          {"id":"n-3","category":"Chat","title":"Maya Okonjo","message":"Take the minute.","isRead":false,
+           "createdAt":"2026-12-01T09:21:10.010422Z"},
+          {"id":"n-2","category":"Friends","title":"New friend request","message":"Rosa Iqbal wants to be friends",
+           "isRead":true,"createdAt":"2026-11-30T08:02:11.512930Z"},
+          {"id":"n-1","category":"Badges","title":"Something new","message":"A kind the app does not know yet",
+           "isRead":false,"createdAt":"2026-11-02T18:40:00Z"}
+        ]}
+    """.trimIndent()
+
+    /** `PATCH /notifications/n-3/read`: the notification, now read. */
+    val NOTIFICATION_READ = """
+        {"id":"n-3","category":"Chat","title":"Maya Okonjo","message":"Take the minute.","isRead":true,
+         "createdAt":"2026-12-01T09:21:10.010422Z"}
+    """.trimIndent()
+
+    const val NOTIFICATION_NOT_FOUND = """{"code":"NotificationNotFound","message":"Notification not found","fieldErrors":null}"""
 }
