@@ -2,6 +2,11 @@ package com.example.dz.presentation.social.friend_detail
 
 import com.example.dz.domain.model.Friend
 
+/**
+ * Only what dz-server's `FriendResponse` carries: who they are and what they are reading, with how
+ * far in. Nothing else the frame draws — books this year, a streak, when the friendship started,
+ * shelves in common — has a source, so none of it is held here to be shown.
+ */
 data class FriendDetailUiState(
     val friendId: String = "",
     val name: String = "",
@@ -10,18 +15,16 @@ data class FriendDetailUiState(
     val currentBookTitle: String? = null,
     val currentBookAuthor: String? = null,
     val currentBookCoverUrl: String? = null,
-    // Nothing tracks a friendship's start date, a reading streak per friend, a yearly book count
-    // for them, how far into their current book they are, or a shared-collection link between two
-    // readers — all carry the same not-yet-wired defaults the Ink screen already showed; the
-    // screen resolves fixed copy for the first two directly rather than routing it through state.
-    val booksThisYear: Int = 31,
-    val dayStreak: Int = 58,
-    val currentBookProgress: Float = 0.55f,
+    /** 1–99, from the server's `progressPercent`. Null when nothing is being read. */
+    val currentBookProgressPercent: Int? = null,
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 ) {
     val avatarInitial: String get() = name.trim().firstOrNull()?.uppercase() ?: "?"
     val firstName: String get() = name.substringBefore(' ').ifBlank { name }
+
+    /** Loaded: there is a friend to show. */
+    val isLoaded: Boolean get() = name.isNotBlank()
 }
 
 fun Friend.toFriendDetailUiState(): FriendDetailUiState =
@@ -33,4 +36,5 @@ fun Friend.toFriendDetailUiState(): FriendDetailUiState =
         currentBookTitle = currentBook?.title,
         currentBookAuthor = currentBook?.authors?.firstOrNull()?.name,
         currentBookCoverUrl = currentBook?.coverUrl,
+        currentBookProgressPercent = currentBookProgressPercent,
     )

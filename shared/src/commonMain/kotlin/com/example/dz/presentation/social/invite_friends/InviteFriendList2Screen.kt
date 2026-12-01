@@ -30,9 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -58,25 +56,18 @@ import dz.shared.generated.resources.invite_loading
 import dz.shared.generated.resources.invite_no_suggestions
 import dz.shared.generated.resources.invite_not_sent
 import dz.shared.generated.resources.invite_requested
-import dz.shared.generated.resources.invite_copied
-import dz.shared.generated.resources.invite_copy
-import dz.shared.generated.resources.invite_email
-import dz.shared.generated.resources.invite_headline
-import dz.shared.generated.resources.invite_share
-import dz.shared.generated.resources.invite_subtext
 import dz.shared.generated.resources.invite_title
-import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import com.example.dz.presentation.social.common.SocialErrorCard
 import com.example.dz.presentation.social.common.SocialLoadingCard
 
 /**
- * Invite Friends — referral link sharing, then the readers already on dz the reader could add.
+ * Invite Friends — the readers already on dz the reader could add.
  *
- * Geometry from `#scr-invite-friends`: 24dp gutter, dark olive referral card with a decorative
- * circle and an inset "Copy" pill, then Email/Share pills, then "Already on dz". "Copy" is wired to
- * the real clipboard; Email/Share have no platform share-sheet yet, so they dispatch ShareClicked
- * and currently no-op.
+ * Geometry from `#scr-invite-friends`: 24dp gutter, then "Already on dz". The frame's Premium
+ * referral card ("A month of Premium, for both of you", a personal dz.app link and Copy) and the
+ * Email/Share pills under it are not drawn: no endpoint issues a referral link or grants the month,
+ * so the link was made up and the offer could not be kept.
  *
  * "Already on dz" is dz-server's `/friends/suggested` — real accounts with no friendship or request
  * either way — and Add sends a real friend request. The frame's row subtitles ("From your
@@ -89,15 +80,6 @@ fun InviteFriendList2Screen(
     onEvent: (InviteFriendsEvent) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val clipboard = LocalClipboardManager.current
-    var justCopied by remember { mutableStateOf(false) }
-    LaunchedEffect(justCopied) {
-        if (justCopied) {
-            delay(1500)
-            justCopied = false
-        }
-    }
-
     OrganicScreen(modifier = modifier) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -120,111 +102,6 @@ fun InviteFriendList2Screen(
                         )
                     }
                 )
-            }
-
-            // Referral Card
-            item(key = "referral") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ORGANIC_GUTTER)
-                        .clip(RoundedCornerShape(OrganicShape.radiusLg))
-                        .background(OrganicColors.accent2_800)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 50.dp, y = (-60).dp)
-                            .size(170.dp)
-                            .clip(CircleShape)
-                            .background(OrganicColors.accent2_700)
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.invite_headline),
-                            fontFamily = organicHeadingFontFamily(),
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 24.sp,
-                            lineHeight = 27.sp,
-                            color = OrganicColors.bg
-                        )
-                        Text(
-                            text = stringResource(Res.string.invite_subtext),
-                            fontFamily = organicBodyFontFamily(),
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                            color = OrganicColors.accent2_200
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 4.dp)
-                                .height(46.dp)
-                                .clip(RoundedCornerShape(OrganicShape.pill))
-                                .background(OrganicColors.bg)
-                                .padding(start = 18.dp, end = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = uiState.referralLink,
-                                modifier = Modifier.weight(1f),
-                                fontFamily = organicBodyFontFamily(),
-                                fontSize = 13.sp,
-                                color = OrganicColors.neutral800
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(OrganicShape.pill))
-                                    .background(OrganicColors.accent)
-                                    .clickable(role = Role.Button) {
-                                        clipboard.setText(AnnotatedString(uiState.referralLink))
-                                        justCopied = true
-                                    }
-                                    .padding(horizontal = 15.dp, vertical = 9.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(
-                                        if (justCopied) Res.string.invite_copied else Res.string.invite_copy
-                                    ),
-                                    fontFamily = organicBodyFontFamily(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = Color.White
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Email / Share
-            item(key = "share_row") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = ORGANIC_GUTTER),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    ShareOptionButton(
-                        icon = OrganicIcons.Mail,
-                        label = stringResource(Res.string.invite_email),
-                        onClick = { onEvent(InviteFriendsEvent.ShareClicked) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    ShareOptionButton(
-                        icon = OrganicIcons.Share,
-                        label = stringResource(Res.string.invite_share),
-                        onClick = { onEvent(InviteFriendsEvent.ShareClicked) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
 
             item(key = "on_dz_header") {
@@ -278,38 +155,6 @@ fun InviteFriendList2Screen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ShareOptionButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .height(46.dp)
-            .clip(RoundedCornerShape(OrganicShape.pill))
-            .background(OrganicColors.neutral200)
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = OrganicColors.neutral800,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = label,
-            fontFamily = organicBodyFontFamily(),
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = OrganicColors.neutral900
-        )
     }
 }
 

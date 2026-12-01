@@ -324,12 +324,7 @@
     <string name="profile_sign_out">Sign out</string>
     <string name="friend_message">Message</string>
     <string name="friend_reading_now">Reading now</string>
-    <string name="friend_since_placeholder">Friends since March</string>
-    <string name="friend_books_this_year">books this year</string>
-    <string name="friend_day_streak">day streak</string>
-    <string name="friend_shared_with_you">Shared with you</string>
-    <string name="friend_shared_shelf_title">Read with %1$s</string>
-    <string name="friend_shared_shelf_subtitle">Shared shelf · not set up yet</string>
+    <string name="friend_loading">Opening their profile</string>
     <string name="friends_title">Friends</string>
     <string name="friends_search">Search friends</string>
     <string name="friends_quiet_lately">Quiet lately</string>
@@ -349,12 +344,6 @@
     <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>
     <string name="social_try_again">Try again</string>
     <string name="invite_title">Invite friends</string>
-    <string name="invite_headline">A month of Premium,\nfor both of you</string>
-    <string name="invite_subtext">When a friend joins with your link, you each get a free month.</string>
-    <string name="invite_copy">Copy</string>
-    <string name="invite_copied">Copied</string>
-    <string name="invite_share">Share</string>
-    <string name="invite_email">Email</string>
     <string name="invite_already_on_dz">Already on dz</string>
     <string name="invite_add">Add</string>
     <string name="invite_requested">Requested</string>
@@ -365,7 +354,6 @@
     <string name="nofriends_title">Nobody here yet</string>
     <string name="nofriends_body">Reading is better with someone to argue with. Add a friend to swap notes and share shelves.</string>
     <string name="nofriends_find">Find friends</string>
-    <string name="nofriends_invite_by_link">Invite by link</string>
     <string name="nofriends_on_dz_teaser">Readers already on dz you could add</string>
     <string name="chat_today">Today</string>
     <string name="chat_yesterday">Yesterday</string>

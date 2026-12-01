@@ -30,9 +30,7 @@ class FriendDetailViewModel(
         when (event) {
             FriendDetailEvent.BackClicked -> emitEffect(FriendDetailEffect.NavigateBack)
             FriendDetailEvent.MessageClicked -> emitEffect(FriendDetailEffect.NavigateToChat(friendId))
-            FriendDetailEvent.OptionsClicked,
-            FriendDetailEvent.ShareClicked,
-            FriendDetailEvent.SharedShelfClicked -> Unit
+            FriendDetailEvent.RetryClicked -> load()
         }
     }
 

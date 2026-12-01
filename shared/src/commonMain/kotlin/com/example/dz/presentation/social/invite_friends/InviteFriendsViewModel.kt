@@ -31,7 +31,6 @@ class InviteFriendsViewModel(
     fun onEvent(event: InviteFriendsEvent) {
         when (event) {
             InviteFriendsEvent.BackClicked -> emitEffect(InviteFriendsEffect.NavigateBack)
-            InviteFriendsEvent.ShareClicked -> Unit
             InviteFriendsEvent.RetryClicked -> load()
             is InviteFriendsEvent.AddClicked -> add(event.userId)
         }

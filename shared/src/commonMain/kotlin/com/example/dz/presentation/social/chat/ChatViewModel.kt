@@ -47,7 +47,6 @@ class ChatViewModel(
             ChatEvent.RetryLoadClicked -> load()
             is ChatEvent.ComposerChanged -> _uiState.update { it.copy(composerText = event.text) }
             is ChatEvent.RetrySendClicked -> retry(event.messageId)
-            ChatEvent.OptionsClicked -> Unit
         }
     }
 

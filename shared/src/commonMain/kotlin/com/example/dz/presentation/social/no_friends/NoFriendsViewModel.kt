@@ -33,8 +33,7 @@ class NoFriendsViewModel(
             NoFriendsEvent.BackClicked -> emitEffect(NoFriendsEffect.NavigateBack)
             // The readers to add are on Invite; the Friends list would only bounce back here.
             NoFriendsEvent.FindFriendsClicked,
-            NoFriendsEvent.TeaserClicked,
-            NoFriendsEvent.InviteByLinkClicked -> emitEffect(NoFriendsEffect.NavigateToInvite)
+            NoFriendsEvent.TeaserClicked -> emitEffect(NoFriendsEffect.NavigateToInvite)
         }
     }
 

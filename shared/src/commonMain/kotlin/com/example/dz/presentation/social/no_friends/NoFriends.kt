@@ -46,7 +46,6 @@ import dz.shared.generated.resources.Res
 import dz.shared.generated.resources.friends_title
 import dz.shared.generated.resources.nofriends_body
 import dz.shared.generated.resources.nofriends_find
-import dz.shared.generated.resources.nofriends_invite_by_link
 import dz.shared.generated.resources.nofriends_on_dz_teaser
 import dz.shared.generated.resources.nofriends_title
 import org.jetbrains.compose.resources.stringResource
@@ -56,7 +55,8 @@ import org.jetbrains.compose.resources.stringResource
  *
  * Geometry from `#scr-no-friends-yet`: "Friends" header (this replaces the list, same title),
  * two soft background blobs, a dashed-card + person-plus badge illustration, Caprasimo headline,
- * and two full-width actions.
+ * and Find friends. The frame's second action, "Invite by link", is not drawn: there is no
+ * referral link to invite with.
  *
  * The mock's teaser card is drawn from dz-server's `/friends/suggested`: up to three real readers'
  * initials, under "Readers already on dz you could add". The mock's wording — "3 people from your
@@ -175,12 +175,6 @@ fun NoFriendsScreen(
                     text = stringResource(Res.string.nofriends_find),
                     onClick = { onEvent(NoFriendsEvent.FindFriendsClicked) },
                     background = OrganicColors.accent
-                )
-                OrganicButton(
-                    text = stringResource(Res.string.nofriends_invite_by_link),
-                    onClick = { onEvent(NoFriendsEvent.InviteByLinkClicked) },
-                    background = OrganicColors.neutral200,
-                    textColor = OrganicColors.neutral900
                 )
             }
         }

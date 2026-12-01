@@ -3,7 +3,6 @@ package com.example.dz.presentation.social.invite_friends
 import com.example.dz.domain.model.SocialUser
 
 data class InviteFriendsUiState(
-    val referralLink: String = "dz.app/amelia",
     /** The frame's "Already on dz": real accounts from dz-server's `/friends/suggested`. */
     val suggestions: List<SuggestedReaderUi> = emptyList(),
     val isLoading: Boolean = false,

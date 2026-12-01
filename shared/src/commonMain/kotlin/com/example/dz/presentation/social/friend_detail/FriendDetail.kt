@@ -4,7 +4,6 @@ import com.example.dz.designsystem.components.organic.OrganicAvatar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,32 +35,29 @@ import com.example.dz.designsystem.components.organic.OrganicCard
 import com.example.dz.designsystem.components.organic.OrganicCircleIconButton
 import com.example.dz.designsystem.components.organic.OrganicKicker
 import com.example.dz.designsystem.components.organic.OrganicProgressBar
-import com.example.dz.designsystem.components.organic.organicIdentityTint
 import com.example.dz.designsystem.theme.OrganicColors
 import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
 import com.example.dz.designsystem.theme.organicHeadingFontFamily
+import com.example.dz.presentation.social.common.SocialErrorCard
+import com.example.dz.presentation.social.common.SocialLoadingCard
 import dz.shared.generated.resources.Res
-import dz.shared.generated.resources.friend_books_this_year
-import dz.shared.generated.resources.friend_day_streak
+import dz.shared.generated.resources.friend_loading
 import dz.shared.generated.resources.friend_message
 import dz.shared.generated.resources.friend_reading_now
-import dz.shared.generated.resources.friend_shared_shelf_subtitle
-import dz.shared.generated.resources.friend_shared_shelf_title
-import dz.shared.generated.resources.friend_shared_with_you
-import dz.shared.generated.resources.friend_since_placeholder
+import dz.shared.generated.resources.friends_no_book_open
 import dz.shared.generated.resources.nav_back
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Friend detail — identity on a sage wash, two lifetime numbers neither side of the app tracks
- * per friend yet, their current book, and a shared-shelf row with nothing behind it to open.
+ * Friend detail — identity on a sage wash, Message, and the book they are reading with how far in
+ * they are, all from dz-server's `/friends/{id}`.
  *
- * The handoff's "friend's shelf" carousel from the Ink screen has no equivalent here — the new
- * design replaces it with "Shared with you", which needs a friend-to-collection link the domain
- * does not have, so the row stays but never navigates. "Friends since", the two stat numbers and
- * the reading-progress percentage are the same kind of gap, carried at the Ink screen's own
- * fidelity rather than invented fresh for this pass.
+ * The frame draws more than the server knows, and those parts are left out rather than filled:
+ * the "books in 2026" and "day streak" cards, "Friends since March" and "3 shared shelves" under
+ * the name, and the "Shared with you" collection. Nothing records a friend's yearly count or streak,
+ * when a friendship began, or a collection shared between two accounts. The header's options and
+ * share buttons are out too — there is nothing yet for either to do.
  *
  * Geometry from `dz-all-screens.html`.
  */
@@ -79,120 +74,45 @@ fun FriendScreen(
     ) {
         item(key = "header") { FriendHeader(uiState = uiState, onEvent = onEvent) }
 
-        item(key = "stats") {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ORGANIC_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FriendStatCard(
-                    value = uiState.booksThisYear.toString(),
-                    label = stringResource(Res.string.friend_books_this_year),
-                    modifier = Modifier.weight(1f),
-                )
-                FriendStatCard(
-                    value = uiState.dayStreak.toString(),
-                    label = stringResource(Res.string.friend_day_streak),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        if (uiState.currentBookTitle != null) {
-            item(key = "reading-now") {
-                Column(
-                    modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OrganicKicker(text = stringResource(Res.string.friend_reading_now), color = OrganicColors.neutral600)
-                    OrganicCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            OrganicBookCover(
-                                title = uiState.currentBookTitle,
-                                coverUrl = uiState.currentBookCoverUrl,
-                                width = 46.dp,
-                                height = 68.dp,
-                                cornerRadius = 9.dp,
-                            )
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = uiState.currentBookTitle,
-                                    fontFamily = organicBodyFontFamily(),
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    color = OrganicColors.text,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                uiState.currentBookAuthor?.let {
-                                    Text(
-                                        text = it,
-                                        fontFamily = organicBodyFontFamily(),
-                                        fontSize = 12.sp,
-                                        color = OrganicColors.neutral700,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                OrganicProgressBar(
-                                    progress = uiState.currentBookProgress,
-                                    modifier = Modifier.fillMaxWidth(0.6f),
-                                )
-                            }
-                            Text(
-                                text = "${(uiState.currentBookProgress * 100).toInt()}%",
-                                fontFamily = organicBodyFontFamily(),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = OrganicColors.accent700
-                            )
-                        }
-                    }
+        val errorMessage = uiState.errorMessage
+        if (!uiState.isLoaded) {
+            item(key = "status") {
+                if (errorMessage != null) {
+                    SocialErrorCard(
+                        message = errorMessage,
+                        onRetry = { onEvent(FriendDetailEvent.RetryClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                } else {
+                    SocialLoadingCard(
+                        title = stringResource(Res.string.friend_loading),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
                 }
             }
+            return@LazyColumn
         }
 
-        item(key = "shared") {
+        item(key = "reading-now") {
             Column(
                 modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OrganicKicker(text = stringResource(Res.string.friend_shared_with_you), color = OrganicColors.neutral600)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(role = Role.Button) { onEvent(FriendDetailEvent.SharedShelfClicked) },
-                    horizontalArrangement = Arrangement.spacedBy(13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(organicIdentityTint(uiState.friendId).copy(alpha = 0.55f))
+                OrganicKicker(text = stringResource(Res.string.friend_reading_now), color = OrganicColors.neutral600)
+                val title = uiState.currentBookTitle
+                if (title == null) {
+                    Text(
+                        text = stringResource(Res.string.friends_no_book_open),
+                        fontFamily = organicBodyFontFamily(),
+                        fontSize = 13.sp,
+                        color = OrganicColors.neutral700
                     )
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = stringResource(Res.string.friend_shared_shelf_title, uiState.firstName),
-                            fontFamily = organicBodyFontFamily(),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
-                            color = OrganicColors.text
-                        )
-                        Text(
-                            text = stringResource(Res.string.friend_shared_shelf_subtitle),
-                            fontFamily = organicBodyFontFamily(),
-                            fontSize = 12.sp,
-                            color = OrganicColors.neutral700
-                        )
-                    }
-                    Icon(
-                        imageVector = OrganicIcons.ChevronRight,
-                        contentDescription = null,
-                        tint = OrganicColors.neutral600,
-                        modifier = Modifier.size(14.dp)
+                } else {
+                    CurrentBookCard(
+                        title = title,
+                        author = uiState.currentBookAuthor,
+                        coverUrl = uiState.currentBookCoverUrl,
+                        progressPercent = uiState.currentBookProgressPercent,
                     )
                 }
             }
@@ -200,7 +120,61 @@ fun FriendScreen(
     }
 }
 
-/** The sage wash: back/options, identity, and the two ways to reach them. */
+@Composable
+private fun CurrentBookCard(title: String, author: String?, coverUrl: String?, progressPercent: Int?) {
+    OrganicCard(modifier = Modifier.fillMaxWidth(), elevated = true) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OrganicBookCover(
+                title = title,
+                coverUrl = coverUrl,
+                width = 46.dp,
+                height = 68.dp,
+                cornerRadius = 9.dp,
+            )
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = title,
+                    fontFamily = organicBodyFontFamily(),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = OrganicColors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                author?.let {
+                    Text(
+                        text = it,
+                        fontFamily = organicBodyFontFamily(),
+                        fontSize = 12.sp,
+                        color = OrganicColors.neutral700,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (progressPercent != null) {
+                    OrganicProgressBar(
+                        progress = progressPercent / 100f,
+                        modifier = Modifier.fillMaxWidth(0.6f),
+                    )
+                }
+            }
+            if (progressPercent != null) {
+                Text(
+                    text = "$progressPercent%",
+                    fontFamily = organicBodyFontFamily(),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = OrganicColors.accent700
+                )
+            }
+        }
+    }
+}
+
+/** The sage wash: back, identity, and Message — once there is a friend to message. */
 @Composable
 private fun FriendHeader(uiState: FriendDetailUiState, onEvent: (FriendDetailEvent) -> Unit) {
     Column(
@@ -213,27 +187,17 @@ private fun FriendHeader(uiState: FriendDetailUiState, onEvent: (FriendDetailEve
             .padding(bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OrganicCircleIconButton(
-                icon = OrganicIcons.ChevronLeft,
-                onClick = { onEvent(FriendDetailEvent.BackClicked) },
-                contentDescription = stringResource(Res.string.nav_back),
-                size = 38.dp,
-                iconSize = 18.dp,
-                background = OrganicColors.bg,
-                tint = OrganicColors.accent2_900,
-            )
-            Box(modifier = Modifier.weight(1f))
-            OrganicCircleIconButton(
-                icon = OrganicIcons.ChevronRight,
-                onClick = { onEvent(FriendDetailEvent.OptionsClicked) },
-                contentDescription = null,
-                size = 38.dp,
-                iconSize = 17.dp,
-                background = OrganicColors.bg,
-                tint = OrganicColors.accent2_900,
-            )
-        }
+        OrganicCircleIconButton(
+            icon = OrganicIcons.ChevronLeft,
+            onClick = { onEvent(FriendDetailEvent.BackClicked) },
+            contentDescription = stringResource(Res.string.nav_back),
+            size = 38.dp,
+            iconSize = 18.dp,
+            background = OrganicColors.bg,
+            tint = OrganicColors.accent2_900,
+        )
+        if (!uiState.isLoaded) return@Column
+
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             OrganicAvatar(
                 name = uiState.avatarInitial,
@@ -243,78 +207,37 @@ private fun FriendHeader(uiState: FriendDetailUiState, onEvent: (FriendDetailEve
                 fontSize = 32.sp,
                 photo = uiState.avatarUrl,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = uiState.name,
-                    fontFamily = organicHeadingFontFamily(),
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 26.sp,
-                    lineHeight = 27.3.sp,
-                    color = OrganicColors.accent2_900
-                )
-                Text(
-                    text = stringResource(Res.string.friend_since_placeholder),
-                    fontFamily = organicBodyFontFamily(),
-                    fontSize = 13.sp,
-                    color = OrganicColors.accent2_900.copy(alpha = 0.8f)
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
-                    .clip(RoundedCornerShape(OrganicShape.pill))
-                    .background(OrganicColors.accent)
-                    .clickable(role = Role.Button) { onEvent(FriendDetailEvent.MessageClicked) },
-                horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = OrganicIcons.Chat,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(Res.string.friend_message),
-                    fontFamily = organicBodyFontFamily(),
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp,
-                    color = Color.White
-                )
-            }
-            OrganicCircleIconButton(
-                icon = OrganicIcons.Friends,
-                onClick = { onEvent(FriendDetailEvent.ShareClicked) },
-                contentDescription = null,
-                size = 50.dp,
-                iconSize = 18.dp,
-                background = OrganicColors.bg,
-                tint = OrganicColors.accent2_900,
-            )
-        }
-    }
-}
-
-@Composable
-private fun FriendStatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    OrganicCard(modifier = modifier, elevated = true, contentPadding = PaddingValues(14.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = value,
+                text = uiState.name,
                 fontFamily = organicHeadingFontFamily(),
                 fontWeight = FontWeight.Normal,
-                fontSize = 24.sp,
-                lineHeight = 24.sp,
-                color = OrganicColors.accent700
+                fontSize = 26.sp,
+                lineHeight = 27.3.sp,
+                color = OrganicColors.accent2_900
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .clip(RoundedCornerShape(OrganicShape.pill))
+                .background(OrganicColors.accent)
+                .clickable(role = Role.Button) { onEvent(FriendDetailEvent.MessageClicked) },
+            horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = OrganicIcons.Chat,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp)
             )
             Text(
-                text = label,
+                text = stringResource(Res.string.friend_message),
                 fontFamily = organicBodyFontFamily(),
-                fontSize = 12.sp,
-                color = OrganicColors.neutral700
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = Color.White
             )
         }
     }
