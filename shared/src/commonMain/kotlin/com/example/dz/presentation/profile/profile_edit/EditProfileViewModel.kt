@@ -212,7 +212,7 @@ class EditProfileViewModel(
 
     /** The status a username has without asking the server, or `null` when it must be asked. */
     private fun statusForUnchecked(username: String?, savedUsername: String?): UsernameStatus? = when {
-        username.isNullOrEmpty() -> UsernameStatus.Missing
+        username.isNullOrEmpty() -> if (savedUsername.isNullOrEmpty()) UsernameStatus.Missing else UsernameStatus.Cleared
         username == savedUsername -> UsernameStatus.Unchanged
         !USERNAME_REGEX.matches(username) -> UsernameStatus.Invalid
         else -> null

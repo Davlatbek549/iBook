@@ -107,8 +107,18 @@ sealed interface UsernameStatus {
     /** The saved username, untouched — nothing to check. */
     data object Unchanged : UsernameStatus
 
-    /** Empty. A username is required, so Save waits for one. */
+    /**
+     * Empty, on an account that has never had one. A username is optional: Save goes ahead and
+     * the account simply stays without one.
+     */
     data object Missing : UsernameStatus
+
+    /**
+     * Emptied, on an account that has one. The server keeps a username when none is sent (giving
+     * it up would hand it to the next person to ask), so this would save as no change at all.
+     * Save waits for a username instead of quietly ignoring the blank.
+     */
+    data object Cleared : UsernameStatus
 
     data object Checking : UsernameStatus
     data object Available : UsernameStatus
@@ -121,7 +131,7 @@ sealed interface UsernameStatus {
     data object Unknown : UsernameStatus
 
     val blocksSave: Boolean
-        get() = this is Missing || this is Checking || this is Taken || this is Invalid
+        get() = this is Cleared || this is Checking || this is Taken || this is Invalid
 }
 
 sealed interface EditProfileSheet {
