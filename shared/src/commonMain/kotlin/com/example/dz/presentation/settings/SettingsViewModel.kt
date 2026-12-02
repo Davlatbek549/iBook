@@ -45,8 +45,8 @@ class SettingsViewModel(
         when (event) {
             SettingsEvent.BackClicked -> emitEffect(SettingsEffect.NavigateBack)
             // Who sees the shelves is the profile's Open or Private, which lives in Edit Profile.
-            SettingsEvent.EditProfileClicked,
-            SettingsEvent.ShelvesPrivacyClicked -> emitEffect(SettingsEffect.NavigateToEditProfile)
+            SettingsEvent.EditProfileClicked -> emitEffect(SettingsEffect.NavigateToEditProfile)
+            SettingsEvent.ShelvesPrivacyClicked -> emitEffect(SettingsEffect.NavigateToProfileVisibility)
             SettingsEvent.SignOutClicked -> signOut()
             SettingsEvent.DeleteAccountClicked -> _uiState.update {
                 if (it.isSigningOut) it

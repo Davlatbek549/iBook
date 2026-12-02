@@ -966,7 +966,10 @@ fun DZNavGraph() {
                         when (effect) {
                             SettingsEffect.NavigateBack -> navController.popBackStack()
                             SettingsEffect.NavigateToEditProfile -> {
-                                navController.navigate(Routes.PROFILE_EDIT)
+                                navController.navigate(Routes.profileEdit())
+                            }
+                            SettingsEffect.NavigateToProfileVisibility -> {
+                                navController.navigate(Routes.profileEdit(Routes.EDIT_PROFILE_VISIBILITY))
                             }
                             SettingsEffect.NavigateToLogin -> navController.navigate(Routes.login()) {
                                 popUpTo(0) { inclusive = true }
@@ -981,7 +984,12 @@ fun DZNavGraph() {
                 )
             }
 
-            composable(Routes.PROFILE_EDIT) { editProfileEntry ->
+            composable(
+                Routes.PROFILE_EDIT,
+                arguments = listOf(
+                    navArgument("section") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { editProfileEntry ->
                 val editProfileViewModel = koinViewModel<EditProfileViewModel>()
 
                 val uiState by editProfileViewModel.uiState
@@ -1023,6 +1031,7 @@ fun DZNavGraph() {
                 EditProfileScreen(
                     uiState = uiState,
                     onEvent = editProfileViewModel::onEvent,
+                    startAtVisibility = editProfileEntry.stringArgument("section", "") == Routes.EDIT_PROFILE_VISIBILITY,
                 )
             }
 

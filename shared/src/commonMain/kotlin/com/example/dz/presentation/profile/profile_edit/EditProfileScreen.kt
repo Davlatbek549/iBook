@@ -6,6 +6,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
@@ -154,6 +164,11 @@ fun EditProfileScreen(
     uiState: EditProfileUiState,
     onEvent: (EditProfileEvent) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * Opened from Settings' "Who sees my shelves": the form scrolls to Open/Private once it has
+     * loaded, so the reader lands on the one choice they came to change.
+     */
+    startAtVisibility: Boolean = false,
 ) {
     // Taps on empty space are handled app-wide, but here a tap on any control (a segment, a
     // visibility card, a row that opens a sheet, Save) also ends typing, so the keyboard goes.
@@ -194,7 +209,7 @@ fun EditProfileScreen(
                     CircularProgressIndicator(color = OrganicColors.accent)
                 }
                 uiState.loadError != null -> LoadError(message = uiState.loadError, onRetry = { send(EditProfileEvent.RetryLoad) })
-                else -> Form(uiState = uiState, onEvent = send)
+                else -> Form(uiState = uiState, onEvent = send, startAtVisibility = startAtVisibility)
             }
         }
     }
@@ -282,13 +297,27 @@ private fun LoadError(message: String, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun Form(uiState: EditProfileUiState, onEvent: (EditProfileEvent) -> Unit) {
+private fun Form(uiState: EditProfileUiState, onEvent: (EditProfileEvent) -> Unit, startAtVisibility: Boolean) {
     val draft = uiState.draft
     val enabled = !uiState.isSaving
+    val scrollState = rememberScrollState()
+    // Where the visibility section starts inside the scrolling column, once it has been laid out.
+    var visibilityTop by remember { mutableStateOf<Float?>(null) }
+    // Saved, so coming back to the form (or rotating) does not throw the reader back up to it.
+    var landedOnVisibility by rememberSaveable { mutableStateOf(false) }
+    val breathingRoom = with(LocalDensity.current) { 12.dp.toPx() }
+    // Keyed on the request, not the position: the position moves while the form above settles
+    // (pictures, the username check), and restarting on every move cancelled the scroll mid-way.
+    LaunchedEffect(startAtVisibility) {
+        if (!startAtVisibility || landedOnVisibility) return@LaunchedEffect
+        val top = snapshotFlow { visibilityTop }.filterNotNull().first()
+        scrollState.animateScrollTo((top - breathingRoom).toInt().coerceAtLeast(0))
+        landedOnVisibility = true
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = ORGANIC_GUTTER)
             .padding(top = 6.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -379,7 +408,10 @@ private fun Form(uiState: EditProfileUiState, onEvent: (EditProfileEvent) -> Uni
             OrganicHelperText(stringResource(Res.string.ep_speciality_helper))
         }
 
-        Field(label = stringResource(Res.string.ep_visibility_label)) {
+        Field(
+            label = stringResource(Res.string.ep_visibility_label),
+            modifier = Modifier.onGloballyPositioned { visibilityTop = it.positionInParent().y },
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OrganicOptionCard(
                     title = stringResource(Res.string.ep_visibility_open),

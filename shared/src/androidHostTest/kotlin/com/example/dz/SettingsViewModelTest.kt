@@ -108,11 +108,21 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping the row opens Edit Profile, where the setting lives`() = runTest(dispatcher) {
+    fun `tapping the row opens Edit Profile at the visibility choice, where the setting lives`() = runTest(dispatcher) {
         val vm = viewModel(signedIn(), FakeProfileRepository())
         advanceUntilIdle()
 
         vm.onEvent(SettingsEvent.ShelvesPrivacyClicked)
+
+        assertEquals(SettingsEffect.NavigateToProfileVisibility, vm.effects.first())
+    }
+
+    @Test
+    fun `the Edit button opens Edit Profile at the top`() = runTest(dispatcher) {
+        val vm = viewModel(signedIn(), FakeProfileRepository())
+        advanceUntilIdle()
+
+        vm.onEvent(SettingsEvent.EditProfileClicked)
 
         assertEquals(SettingsEffect.NavigateToEditProfile, vm.effects.first())
     }
