@@ -107,26 +107,32 @@ class SessionRefreshTest {
         val server = StubServer(jsonHeaders) {
             HttpStatusCode.Unauthorized to """{"code":"InvalidCredentials","message":"refresh token spent"}"""
         }
-        val client = createAuthHttpClient(local, ApiConfig(), server.engine())
+        val ended = mutableListOf<String?>()
+        val client = createAuthHttpClient(local, ApiConfig(), server.engine(), onSessionEnded = { ended += it })
 
         // The caller still sees the failure; it just is not recoverable.
         val failed = runCatching { client.get("$baseUrl/library/books") }
         assertTrue(failed.isFailure)
         assertTrue(!local.isLoggedIn(), "a spent refresh token should send the user back to sign-in")
         assertNull(local.getToken())
+        // Reported once, with the address read before the session was cleared, so the app can
+        // send the reader to sign-in with it filled in rather than leave the screen stuck.
+        assertEquals(listOf<String?>("ada@example.com"), ended)
     }
 
     @Test
     fun `a server outage during refresh keeps the session`() = runBlocking {
         val local = signedInLocal()
         val server = StubServer(jsonHeaders) { HttpStatusCode.InternalServerError to "" }
-        val client = createAuthHttpClient(local, ApiConfig(), server.engine())
+        val ended = mutableListOf<String?>()
+        val client = createAuthHttpClient(local, ApiConfig(), server.engine(), onSessionEnded = { ended += it })
 
         val failed = runCatching { client.get("$baseUrl/library/books") }
 
         assertTrue(failed.isFailure)
         assertTrue(local.isLoggedIn(), "a 5xx says nothing about the refresh token's validity")
         assertEquals("refresh-1", local.getRefreshToken())
+        assertTrue(ended.isEmpty(), "nothing ended, so nobody is sent to sign-in")
     }
 
     @Test

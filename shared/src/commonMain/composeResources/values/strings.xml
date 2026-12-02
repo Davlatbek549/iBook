@@ -110,6 +110,7 @@
     <string name="auth_password_changed">Password changed</string>
     <string name="auth_password_changed_body">Taking you to sign in&#8230;</string>
     <string name="auth_sign_in_with_new_password">Sign in with your new password.</string>
+    <string name="auth_session_ended">You&#8217;ve been signed out. Sign in again to pick up where you left off.</string>
     <string name="auth_saving">Saving&#8230;</string>
     <string name="auth_wrong_address">Wrong address?</string>
     <string name="auth_change_it">Change it</string>

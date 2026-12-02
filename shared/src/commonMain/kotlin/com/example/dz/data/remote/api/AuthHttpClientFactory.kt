@@ -47,7 +47,12 @@ fun createAuthHttpClient(
      * Left null in production, where the engine follows from [config]. Tests pass a stub
      * server so the retry path runs against the real client wiring rather than a copy of it.
      */
-    engineOverride: HttpClientEngine? = null
+    engineOverride: HttpClientEngine? = null,
+    /**
+     * Told when the server refuses to renew the session, after it has been cleared here, with the
+     * address it belonged to. The app sends the reader to sign-in from it.
+     */
+    onSessionEnded: (email: String?) -> Unit = {},
 ): HttpClient {
     val json = Json {
         ignoreUnknownKeys = true
@@ -71,7 +76,7 @@ fun createAuthHttpClient(
         HttpClient { configure() }
     }
 
-    return client.withTokenRefresh(SessionRefresher(local, config.baseUrl))
+    return client.withTokenRefresh(SessionRefresher(local, config.baseUrl, onSessionEnded))
 }
 
 /**
@@ -106,7 +111,8 @@ private fun HttpClient.withTokenRefresh(refresher: SessionRefresher): HttpClient
  */
 private class SessionRefresher(
     private val local: LocalDataSource,
-    private val baseUrl: String
+    private val baseUrl: String,
+    private val onSessionEnded: (email: String?) -> Unit,
 ) {
     private val mutex = Mutex()
 
@@ -130,7 +136,12 @@ private class SessionRefresher(
             // Only a refusal means the token is gone for good. A timeout or a 5xx says nothing
             // about its validity, and clearing the session there would sign the user out
             // every time the network hiccups.
-            if (attempt.exceptionOrNull().isCredentialRejection()) local.clearSession()
+            if (attempt.exceptionOrNull().isCredentialRejection()) {
+                // Read before clearing: the address goes into the sign-in box the reader lands on.
+                val email = local.getUserEmail()
+                local.clearSession()
+                onSessionEnded(email)
+            }
             return@withLock null
         }
 
