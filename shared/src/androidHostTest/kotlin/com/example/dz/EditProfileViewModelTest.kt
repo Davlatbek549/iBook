@@ -238,12 +238,57 @@ class EditProfileViewModelTest {
     }
 
     @Test
-    fun `an empty username blocks saving`() = runTest(dispatcher) {
+    fun `emptying a username the account has blocks saving, since it cannot be removed`() = runTest(dispatcher) {
         val (vm, _) = viewModel(FakeProfileRepository(amelia))
         vm.onEvent(EditProfileEvent.BioChanged("Changed"))
         vm.onEvent(EditProfileEvent.UsernameChanged(""))
-        assertEquals(UsernameStatus.Missing, vm.uiState.value.usernameStatus)
+        assertEquals(UsernameStatus.Cleared, vm.uiState.value.usernameStatus)
         assertFalse(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `an account without a username saves its other fields without picking one`() = runTest(dispatcher) {
+        val repository = FakeProfileRepository(amelia.copy(username = null))
+        val (vm, effects) = viewModel(repository)
+        assertEquals(UsernameStatus.Missing, vm.uiState.value.usernameStatus)
+
+        vm.onEvent(EditProfileEvent.BioChanged("Long novels"))
+        assertTrue(vm.uiState.value.canSave)
+        vm.onEvent(EditProfileEvent.SaveClicked)
+        advanceUntilIdle()
+
+        val sent = repository.saved.single()
+        assertEquals("Long novels", sent.bio)
+        assertNull(sent.username)
+        assertEquals(listOf<EditProfileEffect>(EditProfileEffect.Saved), effects)
+    }
+
+    @Test
+    fun `an account without a username saves a new photo and banner`() = runTest(dispatcher) {
+        val repository = FakeProfileRepository(amelia.copy(username = null))
+        val (vm, effects) = viewModel(repository)
+
+        vm.pickAndCrop(PhotoTarget.Profile)
+        vm.pickAndCrop(PhotoTarget.Banner)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.canSave)
+        vm.onEvent(EditProfileEvent.SaveClicked)
+        advanceUntilIdle()
+
+        assertEquals(listOf("upload Photo", "upload Banner"), repository.calls)
+        assertEquals(listOf<EditProfileEffect>(EditProfileEffect.Saved), effects)
+    }
+
+    @Test
+    fun `typing a username and deleting it again leaves an account without one free to save`() = runTest(dispatcher) {
+        val (vm, _) = viewModel(FakeProfileRepository(amelia.copy(username = null)))
+        vm.onEvent(EditProfileEvent.BioChanged("Long novels"))
+
+        vm.onEvent(EditProfileEvent.UsernameChanged("ame"))
+        vm.onEvent(EditProfileEvent.UsernameChanged(""))
+
+        assertEquals(UsernameStatus.Missing, vm.uiState.value.usernameStatus)
+        assertTrue(vm.uiState.value.canSave)
     }
 
     @Test

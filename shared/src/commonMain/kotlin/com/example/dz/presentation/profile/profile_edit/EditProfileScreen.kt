@@ -141,7 +141,7 @@ import dz.shared.generated.resources.ep_username_checking
 import dz.shared.generated.resources.ep_username_hint
 import dz.shared.generated.resources.ep_username_invalid
 import dz.shared.generated.resources.ep_username_label
-import dz.shared.generated.resources.ep_username_missing
+import dz.shared.generated.resources.ep_username_cleared
 import dz.shared.generated.resources.ep_username_rule
 import dz.shared.generated.resources.ep_username_taken
 import dz.shared.generated.resources.ep_username_taken_plain
@@ -577,10 +577,8 @@ private fun UsernameField(uiState: EditProfileUiState, onEvent: (EditProfileEven
                 }
             }
             UsernameStatus.Invalid -> OrganicHelperText(stringResource(Res.string.ep_username_invalid), tone = OrganicHelperTone.Warning)
-            UsernameStatus.Missing ->
-                if (uiState.hasChanges) {
-                    OrganicHelperText(stringResource(Res.string.ep_username_missing), tone = OrganicHelperTone.Warning)
-                }
+            UsernameStatus.Cleared ->
+                OrganicHelperText(stringResource(Res.string.ep_username_cleared), tone = OrganicHelperTone.Warning)
             else -> Unit
         }
         if (status !is UsernameStatus.Invalid) OrganicHelperText(stringResource(Res.string.ep_username_rule))
