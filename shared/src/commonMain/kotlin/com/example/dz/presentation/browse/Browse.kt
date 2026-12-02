@@ -1,6 +1,7 @@
 package com.example.dz.presentation.browse
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,14 +11,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -41,6 +52,11 @@ import com.example.dz.designsystem.theme.OrganicColors
 import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
 import com.example.dz.domain.model.Category
+import com.example.dz.presentation.common.SystemBackHandler
+import com.example.dz.presentation.search.RecentSearches
+import com.example.dz.presentation.search.SearchEvent
+import com.example.dz.presentation.search.SearchUiState
+import com.example.dz.presentation.search.searchResults
 import dz.shared.generated.resources.Res
 import dz.shared.generated.resources.browse_all_categories
 import dz.shared.generated.resources.browse_book_count
@@ -55,6 +71,9 @@ import dz.shared.generated.resources.browse_sort_az
 import dz.shared.generated.resources.browse_sort_az_description
 import dz.shared.generated.resources.browse_title
 import dz.shared.generated.resources.nav_back
+import dz.shared.generated.resources.search_clear
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -64,9 +83,16 @@ import org.jetbrains.compose.resources.stringResource
  * Layout from `dz-all-screens.html` (`#scr-categories`): an 18dp rhythm between sections on a 24dp
  * gutter, with the genre grid 12dp apart both ways.
  *
- * Every search circle — Home's, Library's — opens this screen, and its search bar opens Search. The
+ * Every search circle — Home's, Library's — opens this screen, and searching happens here too. The
  * frames make browsing and searching two doors off a store that no longer exists; here they are one
- * door and two steps: see what there is, or name what you want.
+ * screen: see what there is, or name what you want.
+ *
+ * The bar is a real field. Tapping it raises the keyboard where the reader already is, and brings up
+ * their recent queries over the moods. Once there is a query, its results take the place of the
+ * moods and the grid ([searchResults]); the bar stays pinned above them so the query can be changed
+ * without scrolling back. The × in the bar — or the system back — ends the search: the box empties,
+ * the keyboard goes, and the moods and grid come back as they were, from state that never left.
+ * Browse and Search keep separate view models, so a search never reloads the genres.
  *
  * Pushed from a tab, so it carries a back circle and no tab bar: it is not a tab itself, and a bar
  * here would show four destinations with none of them current.
@@ -77,16 +103,50 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 fun BrowseScreen(
     uiState: BrowseUiState = BrowseUiState(),
+    searchState: SearchUiState = SearchUiState(),
     onBackClick: () -> Unit = {},
-    onSearchClick: () -> Unit = {},
+    onSearchEvent: (SearchEvent) -> Unit = {},
     onMoodClick: (BrowseMood) -> Unit = {},
     onSortClick: () -> Unit = {},
     onCategoryClick: (String) -> Unit = {},
 ) {
     val shown = uiState.shownCategories
 
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var searchFocused by remember { mutableStateOf(false) }
+
+    // A query, not just focus, is what swaps the grid for results: tapping the bar only says "I may
+    // type", and the moods are still worth seeing until something has been typed.
+    val searching = searchState.hasQuery
+    val searchActive = searchFocused || searching
+
+    fun closeSearch() {
+        onSearchEvent(SearchEvent.QueryChanged(""))
+        focusManager.clearFocus()
+        keyboard?.hide()
+        // Results may have been scrolled a long way; the moods and grid come back from their top.
+        scope.launch { listState.scrollToItem(0) }
+    }
+
+    // Back ends the search before it leaves Browse, the way it closes a keyboard before a screen.
+    SystemBackHandler(enabled = searchActive) { closeSearch() }
+
+    // Scrolling the results is reading them, and a keyboard over half of them is in the way. Only a
+    // finger on the list closes it: a scroll in progress would also be true while the list settles
+    // after an answer arrives, and a keyboard that shuts itself mid-word is worse than one in the way.
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions
+            .filterIsInstance<DragInteraction.Start>()
+            .collect { keyboard?.hide() }
+    }
+
     OrganicScreen {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxWidth(),
             contentPadding = PaddingValues(top = 12.dp, bottom = ORGANIC_TAB_BAR_CLEARANCE),
             // The grid's rows sit 12dp apart. Sections want 18, so the items that start one add
@@ -109,23 +169,60 @@ fun BrowseScreen(
                 )
             }
 
-            item(key = "search") {
+            // Pinned, so the query stays in reach however far down the results a reader goes. The
+            // cream behind it keeps the rows from showing through as they pass underneath.
+            stickyHeader(key = "search") {
                 OrganicSearchBar(
+                    value = searchState.query,
+                    onValueChange = {
+                        onSearchEvent(SearchEvent.QueryChanged(it))
+                        onSearchEvent(SearchEvent.SearchClicked)
+                    },
                     placeholder = stringResource(Res.string.browse_search_hint),
-                    onClick = onSearchClick,
-                    modifier = Modifier.padding(
-                        start = ORGANIC_GUTTER,
-                        end = ORGANIC_GUTTER,
-                        top = SECTION_EXTRA,
-                    ),
+                    modifier = Modifier
+                        .background(OrganicColors.bg)
+                        .padding(
+                            start = ORGANIC_GUTTER,
+                            end = ORGANIC_GUTTER,
+                            top = SECTION_EXTRA,
+                            bottom = SECTION_EXTRA,
+                        ),
+                    focusRequester = focusRequester,
+                    onFocusChange = { searchFocused = it },
+                    onSearch = {
+                        onSearchEvent(SearchEvent.SearchSubmitted)
+                        keyboard?.hide()
+                    },
+                    onClear = if (searchActive) ::closeSearch else null,
+                    clearContentDescription = stringResource(Res.string.search_clear),
                 )
+            }
+
+            if (searching) {
+                searchResults(
+                    uiState = searchState,
+                    onBookClick = { bookId -> onSearchEvent(SearchEvent.BookClicked(bookId)) },
+                )
+                return@LazyColumn
+            }
+
+            if (searchFocused && searchState.recentSearches.isNotEmpty()) {
+                item(key = "recent") {
+                    RecentSearches(
+                        recentSearches = searchState.recentSearches,
+                        onRecentClick = { recent ->
+                            onSearchEvent(SearchEvent.RecentSearchClicked(recent))
+                            keyboard?.hide()
+                        },
+                        modifier = Modifier.padding(bottom = SECTION_EXTRA),
+                    )
+                }
             }
 
             item(key = "moods") {
                 MoodRow(
                     selected = uiState.mood,
                     onMoodClick = onMoodClick,
-                    modifier = Modifier.padding(top = SECTION_EXTRA),
                 )
             }
 

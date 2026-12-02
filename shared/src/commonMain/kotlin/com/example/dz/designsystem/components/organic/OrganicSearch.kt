@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -41,29 +42,25 @@ import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
 
 /**
- * The two ways into a search: the live field on Search, and the bar on Browse that only looks like
- * one and takes the reader there.
+ * The search bar on Browse: a 50dp neutral-200 pill with the magnifier and a hint, and a real field
+ * inside it. Browse is where searching happens — the results take the grid's place under this bar —
+ * so typing starts here rather than on a screen of its own.
  *
- * Geometry from `dz-all-screens.html` (`#scr-search`, `#scr-categories`).
- */
-
-/**
- * The query field on Search: a 56dp pill on neutral-100, a magnifier, and the typed text at 15sp.
- *
- * Like [OrganicField] it rests on a neutral-300 hairline that reads as part of the fill, and takes
- * the terracotta edge the frame draws once it has focus. The keyboard's action key says Search and
+ * Geometry from `dz-all-screens.html` (`#scr-categories`). At rest it is the frame's bar exactly; with
+ * focus it takes the terracotta edge [OrganicField] does. The keyboard's action key says Search and
  * calls [onSearch], which is how a reader says "this is the query I meant" rather than a prefix.
  *
- * Once there is something to clear, a × appears on the right. The frame draws no such thing, but it
- * draws no way back to an empty box either, and on a phone that is thirty backspaces.
+ * The × on the right appears whenever [onClear] is given. The caller gives it while a search is under
+ * way, focused or not, because it is the way back to browsing as well as to an empty box.
  */
 @Composable
-fun OrganicSearchField(
+fun OrganicSearchBar(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    onFocusChange: (Boolean) -> Unit = {},
     onSearch: () -> Unit = {},
     onClear: (() -> Unit)? = null,
     clearContentDescription: String? = null,
@@ -77,15 +74,20 @@ fun OrganicSearchField(
         onValueChange = onValueChange,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(50.dp)
             .clip(shape)
-            .background(OrganicColors.neutral100)
-            .border(1.dp, if (focused) OrganicColors.accent else OrganicColors.neutral300, shape)
+            .background(OrganicColors.neutral200)
+            .border(1.dp, if (focused) OrganicColors.accent else Color.Transparent, shape)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { focused = it.isFocused },
+            .onFocusChanged {
+                if (focused != it.isFocused) {
+                    focused = it.isFocused
+                    onFocusChange(it.isFocused)
+                }
+            },
         textStyle = TextStyle(
             fontFamily = body,
-            fontSize = 15.sp,
+            fontSize = 14.sp,
             color = OrganicColors.text
         ),
         singleLine = true,
@@ -94,37 +96,35 @@ fun OrganicSearchField(
         keyboardActions = KeyboardActions(onSearch = { onSearch() }),
         decorationBox = { innerTextField ->
             Row(
-                modifier = Modifier.padding(horizontal = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 11.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     imageVector = OrganicIcons.Search,
                     contentDescription = null,
-                    tint = OrganicColors.neutral700,
-                    modifier = Modifier.size(18.dp)
+                    tint = OrganicColors.neutral600,
+                    modifier = Modifier.size(17.dp)
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     if (value.isEmpty()) {
                         Text(
                             text = placeholder,
                             fontFamily = body,
-                            fontSize = 15.sp,
-                            color = OrganicColors.neutral500,
+                            fontSize = 14.sp,
+                            color = OrganicColors.neutral600,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                     innerTextField()
                 }
-                // Only once there is text: an always-visible × on an empty field is a button that
-                // does nothing, and it crowds the placeholder.
-                if (onClear != null && value.isNotEmpty()) {
+                if (onClear != null) {
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(OrganicColors.neutral200)
+                            .background(OrganicColors.neutral300)
                             .clickable(role = Role.Button, onClick = onClear),
                         contentAlignment = Alignment.Center
                     ) {
@@ -139,43 +139,4 @@ fun OrganicSearchField(
             }
         }
     )
-}
-
-/**
- * The search bar on Browse: a 50dp neutral-200 pill with the magnifier and a hint, and no text
- * field inside it. Typing happens on Search, where the results are, so this is a button — a real
- * field here would raise a keyboard over a grid with nowhere to show what it found.
- */
-@Composable
-fun OrganicSearchBar(
-    placeholder: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .clip(RoundedCornerShape(OrganicShape.pill))
-            .background(OrganicColors.neutral200)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = OrganicIcons.Search,
-            contentDescription = null,
-            tint = OrganicColors.neutral600,
-            modifier = Modifier.size(17.dp)
-        )
-        Text(
-            text = placeholder,
-            fontFamily = organicBodyFontFamily(),
-            fontSize = 14.sp,
-            color = OrganicColors.neutral600,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
 }

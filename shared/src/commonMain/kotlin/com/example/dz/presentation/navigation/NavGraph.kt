@@ -114,7 +114,6 @@ import com.example.dz.presentation.reading.ReadingScreen
 import com.example.dz.presentation.reading.ReadingViewModel
 import com.example.dz.presentation.search.SearchEffect
 import com.example.dz.presentation.search.SearchEvent
-import com.example.dz.presentation.search.SearchScreen
 import com.example.dz.presentation.search.SearchViewModel
 import com.example.dz.presentation.settings.SettingsEffect
 import com.example.dz.presentation.settings.SettingsScreen
@@ -166,12 +165,8 @@ fun DZNavGraph() {
         Routes.FORGOT_PASSWORD,
         Routes.VERIFICATION,
         Routes.NEW_PASSWORD,
-        // Search stopped being a tab when Friends took slot four. The design draws a bar
-        // here, but it drew one because Search *was* a tab — leaving it would show five
-        // destinations with none of them current.
-        Routes.SEARCH,
-        // Browse and Search are pushed from a tab and carry their own way back. Neither is a tab
-        // itself, so the bar here would show five destinations with none of them current.
+        // Browse, where searching also happens, is pushed from a tab and carries its own way back.
+        // It is not a tab itself, so the bar here would show five destinations with none current.
         Routes.BROWSE,
         Routes.PRE_PURCHASE,
         Routes.BOOK_REVIEW,
@@ -517,8 +512,8 @@ fun DZNavGraph() {
                             is LibraryEffect.NavigateToCollection ->
                                 navController.navigate(Routes.collectionDetail(effect.collectionId))
                             LibraryEffect.NavigateToCollections -> navController.navigate(Routes.COLLECTIONS)
-                            // Library's search circle, like Home's, opens Browse; Search is the step
-                            // after it, for a reader who can name what they are after.
+                            // Library's search circle, like Home's, opens Browse, where the bar takes a query
+                            // from a reader who can name what they are after.
                             LibraryEffect.NavigateToSearch -> navController.navigate(Routes.BROWSE)
                             LibraryEffect.NavigateToGoal -> navController.navigate(Routes.GOAL)
                         }
@@ -543,40 +538,28 @@ fun DZNavGraph() {
                 )
             }
 
+            // Browse and Search are one screen. Each keeps its own view model — the genres and the
+            // query live and fail separately — so ending a search hands back a grid that never left.
             composable(Routes.BROWSE) {
                 val browseViewModel = koinViewModel<BrowseViewModel>()
+                val searchViewModel = koinViewModel<SearchViewModel>()
                 val uiState by browseViewModel.uiState.collectAsStateWithLifecycle()
+                val searchState by searchViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(browseViewModel) {
                     browseViewModel.effects.collect { effect ->
                         when (effect) {
                             BrowseEffect.NavigateBack -> navController.popBackStack()
-                            BrowseEffect.NavigateToSearch -> navController.navigate(Routes.SEARCH)
                             is BrowseEffect.NavigateToCategory ->
                                 navController.navigate(Routes.categoryDetail(effect.categoryId))
                         }
                     }
                 }
 
-                BrowseScreen(
-                    uiState = uiState,
-                    onBackClick = { browseViewModel.onEvent(BrowseEvent.BackClicked) },
-                    onSearchClick = { browseViewModel.onEvent(BrowseEvent.SearchClicked) },
-                    onMoodClick = { mood -> browseViewModel.onEvent(BrowseEvent.MoodClicked(mood)) },
-                    onSortClick = { browseViewModel.onEvent(BrowseEvent.SortClicked) },
-                    onCategoryClick = { id -> browseViewModel.onEvent(BrowseEvent.CategoryClicked(id)) }
-                )
-            }
-
-            composable(Routes.SEARCH) {
-                val searchViewModel = koinViewModel<SearchViewModel>()
-                val uiState by searchViewModel.uiState.collectAsStateWithLifecycle()
-
                 LaunchedEffect(searchViewModel) {
                     searchViewModel.effects.collect { effect ->
                         when (effect) {
                             is SearchEffect.NavigateToBook -> navController.navigate(Routes.prePurchase(effect.bookId))
-                            SearchEffect.NavigateBack -> navController.popBackStack()
                         }
                     }
                 }
@@ -588,9 +571,14 @@ fun DZNavGraph() {
                     onPauseOrDispose { }
                 }
 
-                SearchScreen(
+                BrowseScreen(
                     uiState = uiState,
-                    onEvent = searchViewModel::onEvent
+                    searchState = searchState,
+                    onBackClick = { browseViewModel.onEvent(BrowseEvent.BackClicked) },
+                    onSearchEvent = searchViewModel::onEvent,
+                    onMoodClick = { mood -> browseViewModel.onEvent(BrowseEvent.MoodClicked(mood)) },
+                    onSortClick = { browseViewModel.onEvent(BrowseEvent.SortClicked) },
+                    onCategoryClick = { id -> browseViewModel.onEvent(BrowseEvent.CategoryClicked(id)) }
                 )
             }
 

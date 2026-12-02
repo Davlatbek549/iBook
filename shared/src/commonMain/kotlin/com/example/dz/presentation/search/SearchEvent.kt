@@ -10,7 +10,6 @@ sealed interface SearchEvent {
     data object SearchSubmitted : SearchEvent
     data class RecentSearchClicked(val query: String) : SearchEvent
     data class BookClicked(val bookId: String) : SearchEvent
-    data object BackClicked : SearchEvent
 
     /** Back on screen, perhaps from a book that has since been added to the shelf. */
     data object Resumed : SearchEvent
