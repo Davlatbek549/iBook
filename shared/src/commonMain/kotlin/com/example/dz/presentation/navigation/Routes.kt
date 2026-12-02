@@ -60,7 +60,9 @@ object Routes {
     const val COLLECTIONS_EDIT = "collections_edit/{collectionId}"
 
     // Profile area
-    const val PROFILE_EDIT = "profile_edit"
+    /** `section` is optional: [EDIT_PROFILE_VISIBILITY] opens the form at its Open/Private choice. */
+    const val PROFILE_EDIT = "profile_edit?section={section}"
+    const val EDIT_PROFILE_VISIBILITY = "visibility"
     /** The address is shown in the copy; `password` says whether the account has one to ask for. */
     const val CHANGE_EMAIL = "change_email/{email}?password={password}"
     const val SETTINGS = "settings"
@@ -103,6 +105,9 @@ object Routes {
 
     fun newPassword(email: String, code: String) =
         "new_password/${email.encodeURLPathPart()}/${code.encodeURLPathPart()}"
+
+    fun profileEdit(section: String? = null) =
+        if (section == null) "profile_edit" else "profile_edit?section=$section"
 
     fun changeEmail(currentEmail: String, asksPassword: Boolean) =
         "change_email/${currentEmail.encodeURLPathPart()}?password=$asksPassword"
