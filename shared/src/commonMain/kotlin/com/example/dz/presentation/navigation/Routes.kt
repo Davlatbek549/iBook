@@ -9,10 +9,10 @@ object Routes {
     const val SPLASH = "splash"
     const val ONBOARDING = "onboarding"
     /**
-     * Both arguments are optional, so that arriving with nothing to say still matches: signing
+     * Every argument is optional, so that arriving with nothing to say still matches: signing
      * out, or a splash that found no session, navigates with [login] and no arguments at all.
      */
-    const val LOGIN = "login?email={email}&reset={reset}"
+    const val LOGIN = "login?email={email}&reset={reset}&ended={ended}"
     const val SIGN_UP = "sign_up"
 
     /** Carries whatever address the sign-in screen already had, so it is not typed twice. */
@@ -79,14 +79,15 @@ object Routes {
 
     // Helpers to build routes with arguments
     /**
-     * [email] prefills the address box. [passwordJustReset] says the reader has arrived straight
-     * from finishing a reset, which is the one case where landing on sign-in needs explaining.
+     * [email] prefills the address box. [passwordJustReset] and [sessionEnded] say why the reader
+     * is here when it needs explaining: straight from finishing a reset, or brought here because
+     * the server refused to renew the session.
      *
-     * Query rather than path, because both are genuinely optional here — an address is only
+     * Query rather than path, because all are genuinely optional here — an address is only
      * known when a screen had one to pass on.
      */
-    fun login(email: String = "", passwordJustReset: Boolean = false) =
-        "login?email=${email.encodeURLParameter()}&reset=$passwordJustReset"
+    fun login(email: String = "", passwordJustReset: Boolean = false, sessionEnded: Boolean = false) =
+        "login?email=${email.encodeURLParameter()}&reset=$passwordJustReset&ended=$sessionEnded"
 
     fun forgotPassword(email: String = "") =
         "forgot_password?email=${email.encodeURLParameter()}"

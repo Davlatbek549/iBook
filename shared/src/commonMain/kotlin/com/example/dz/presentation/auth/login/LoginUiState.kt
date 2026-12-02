@@ -8,6 +8,11 @@ data class LoginUiState(
      * looks like the reset failed and dumped them back at the start.
      */
     val passwordJustReset: Boolean = false,
+    /**
+     * Set when the server refused to renew the session and the app brought the reader here from
+     * wherever they were. Unexplained, that jump looks like the app signed them out at random.
+     */
+    val sessionEnded: Boolean = false,
     val password: String = "",
     val isLoading: Boolean = false,
     /**

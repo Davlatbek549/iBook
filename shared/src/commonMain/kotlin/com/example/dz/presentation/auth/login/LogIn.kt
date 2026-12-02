@@ -57,6 +57,7 @@ import dz.shared.generated.resources.auth_login_subtitle
 import dz.shared.generated.resources.auth_login_title
 import dz.shared.generated.resources.auth_new_here
 import dz.shared.generated.resources.auth_or
+import dz.shared.generated.resources.auth_session_ended
 import dz.shared.generated.resources.auth_sign_in_with_new_password
 import dz.shared.generated.resources.auth_password_label
 import dz.shared.generated.resources.auth_password_placeholder
@@ -112,11 +113,17 @@ fun LoginScreen(
                 )
             }
 
-            if (uiState.passwordJustReset) {
-                // A reset ends here rather than on Home, because the server issues no session
-                // for one. Said plainly, or arriving at a sign-in screen reads as a failure.
+            // A reset ends here rather than on Home, because the server issues no session for one;
+            // an ended session lands here from wherever the reader was. Either way, said plainly,
+            // or arriving at a sign-in screen reads as a failure.
+            val notice = when {
+                uiState.passwordJustReset -> Res.string.auth_sign_in_with_new_password
+                uiState.sessionEnded -> Res.string.auth_session_ended
+                else -> null
+            }
+            if (notice != null) {
                 Text(
-                    text = stringResource(Res.string.auth_sign_in_with_new_password),
+                    text = stringResource(notice),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))

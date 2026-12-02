@@ -24,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.savedstate.read
+import com.example.dz.core.auth.SessionEnded
 import com.example.dz.presentation.book.author_detail.AuthorDetailEffect
 import com.example.dz.presentation.book.author_detail.AuthorDetailViewModel
 import com.example.dz.presentation.book.author_detail.AuthorsDetailsScreen
@@ -195,6 +196,21 @@ fun DZNavGraph() {
 
     val showBottomBar = route != null && route !in bottomBarHiddenRoutes
 
+    // The server refused to renew the session, which is already cleared on this device. Whatever
+    // screen asked can only show "sign in to continue" with a Try again that cannot work, so
+    // everything is replaced with sign-in, the address filled in and a word on why.
+    val sessionEnded = remember { KoinPlatform.getKoin().get<SessionEnded>() }
+    val ending by sessionEnded.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(ending) {
+        val current = ending ?: return@LaunchedEffect
+        if (navController.currentDestination?.route != Routes.LOGIN) {
+            navController.navigate(Routes.login(current.email.orEmpty(), sessionEnded = true)) {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+        sessionEnded.consume(current)
+    }
+
     /**
      * Switches tabs without growing the back stack.
      *
@@ -284,11 +300,13 @@ fun DZNavGraph() {
                 arguments = listOf(
                     navArgument("email") { type = NavType.StringType; defaultValue = "" },
                     navArgument("reset") { type = NavType.BoolType; defaultValue = false },
+                    navArgument("ended") { type = NavType.BoolType; defaultValue = false },
                 ),
             ) { backStackEntry ->
                 val email = backStackEntry.stringArgument("email", "")
                 val passwordJustReset = backStackEntry.booleanArgument("reset", false)
-                val loginViewModel = koinLoginViewModel(email, passwordJustReset)
+                val sessionEnded = backStackEntry.booleanArgument("ended", false)
+                val loginViewModel = koinLoginViewModel(email, passwordJustReset, sessionEnded)
                 val uiState by loginViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(loginViewModel) {
@@ -1275,10 +1293,10 @@ private inline fun <reified VM : ViewModel> koinViewModel(): VM {
 }
 
 @Composable
-private fun koinLoginViewModel(email: String, passwordJustReset: Boolean): LoginViewModel {
+private fun koinLoginViewModel(email: String, passwordJustReset: Boolean, sessionEnded: Boolean): LoginViewModel {
     val koin = remember { KoinPlatform.getKoin() }
-    return viewModel(key = "login-$email-$passwordJustReset") {
-        koin.get<LoginViewModel> { parametersOf(email, passwordJustReset) }
+    return viewModel(key = "login-$email-$passwordJustReset-$sessionEnded") {
+        koin.get<LoginViewModel> { parametersOf(email, passwordJustReset, sessionEnded) }
     }
 }
 

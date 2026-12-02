@@ -18,11 +18,17 @@ import kotlinx.coroutines.launch
 class LoginViewModel(
     email: String = "",
     passwordJustReset: Boolean = false,
+    sessionEnded: Boolean = false,
     private val login: LoginUseCase,
     private val signInWithGoogle: SignInWithGoogleUseCase
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
-        LoginUiState(email = email, passwordJustReset = passwordJustReset)
+        LoginUiState(
+            email = email,
+            passwordJustReset = passwordJustReset,
+            // A reset says more than the ended session it also ended, so it is the one shown.
+            sessionEnded = sessionEnded && !passwordJustReset,
+        )
     )
     val uiState = _uiState.asStateFlow()
 
@@ -40,6 +46,7 @@ class LoginViewModel(
                         errorMessage = null,
                         emailError = null,
                         passwordJustReset = false,
+                        sessionEnded = false,
                     )
                 }
             is LoginEvent.PasswordChanged ->

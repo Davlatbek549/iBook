@@ -1,5 +1,6 @@
 package com.example.dz.core.di
 
+import com.example.dz.core.auth.SessionEnded
 import com.example.dz.data.remote.api.ReadingDataApi
 import com.example.dz.data.remote.api.KtorReadingDataApi
 import com.example.dz.data.remote.api.KtorProfileApi
@@ -188,7 +189,11 @@ val coreModule = module {
 
     // ── App backend API (our own dz-server) ─────────────────────────────────
     single { ApiConfig() }
-    single(named(AUTH_HTTP_CLIENT)) { createAuthHttpClient(local = get(), config = get()) }
+    single { SessionEnded() }
+    single(named(AUTH_HTTP_CLIENT)) {
+        val sessionEnded = get<SessionEnded>()
+        createAuthHttpClient(local = get(), config = get(), onSessionEnded = sessionEnded::report)
+    }
     single<AuthApi> {
         val config = get<ApiConfig>()
         KtorAuthApi(client = get(named(AUTH_HTTP_CLIENT)), baseUrl = config.baseUrl)
@@ -298,8 +303,8 @@ val coreModule = module {
     factory { GetPurchaseDetailsUseCase(get()) }
 
     // Presentation MVI stores
-    factory { (email: String, passwordJustReset: Boolean) ->
-        LoginViewModel(email, passwordJustReset, get(), get())
+    factory { (email: String, passwordJustReset: Boolean, sessionEnded: Boolean) ->
+        LoginViewModel(email, passwordJustReset, sessionEnded, get(), get())
     }
     factory { SignUpViewModel(get(), get()) }
     factory { (email: String) -> ForgotPasswordViewModel(email, get()) }
