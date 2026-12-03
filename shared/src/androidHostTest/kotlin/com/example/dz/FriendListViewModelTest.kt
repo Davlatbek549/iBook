@@ -270,4 +270,59 @@ class FriendListViewModelTest {
 
         assertEquals(2, vm.uiState.value.unreadFor("maya"))
     }
+
+    // ── Opening on what was there last time ──────────────────────────────────────────────────
+
+    @Test
+    fun `the list opens on what was there last time while the server wakes, then shows its answer`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, jonas)), AppResult.Success(emptyList())).apply {
+            cachedFriends = listOf(maya)
+            cachedRequests = listOf(fromRosa)
+            friendsGate = kotlinx.coroutines.CompletableDeferred()
+        }
+        val chats = FakeChatRepository(AppResult.Success(emptyList())).apply { cachedChats = listOf(unread("maya", 1)) }
+        val vm = viewModel(social, chats)
+        advanceUntilIdle()
+
+        var state = vm.uiState.value
+        assertFalse(state.isFirstLoad, "no spinner: there is something to show")
+        assertEquals(listOf("maya"), state.readingNow.map { it.id })
+        assertEquals(listOf("Rosa Iqbal"), state.requests.map { it.fromName })
+        assertEquals(1, state.unreadFor("maya"))
+        assertFalse(state.isEmpty)
+
+        social.friendsGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        state = vm.uiState.value
+        assertEquals(listOf("maya", "jonas"), state.readingNow.map { it.id })
+        assertEquals(emptyList(), state.requests)
+        assertEquals(0, state.unreadFor("maya"))
+    }
+
+    @Test
+    fun `offline, the list keeps what was there last time, without an error over it`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Error(AppError.Network), AppResult.Error(AppError.Network)).apply {
+            cachedFriends = listOf(maya, sena)
+            cachedRequests = listOf(fromRosa)
+        }
+        val chats = FakeChatRepository(AppResult.Error(AppError.Network)).apply { cachedChats = listOf(unread("sena", 2)) }
+        val vm = viewModel(social, chats)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.showsError)
+        assertFalse(state.isEmpty, "an unreachable server is not an empty roster")
+        assertEquals(listOf("maya"), state.readingNow.map { it.id })
+        assertEquals(listOf("sena"), state.quietLately.map { it.id })
+        assertEquals(listOf("Rosa Iqbal"), state.requests.map { it.fromName })
+        assertEquals(2, state.unreadFor("sena"))
+    }
+
+    @Test
+    fun `with nothing kept, an unreachable server is still the screen's error`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Error(AppError.Network)))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showsError)
+    }
 }

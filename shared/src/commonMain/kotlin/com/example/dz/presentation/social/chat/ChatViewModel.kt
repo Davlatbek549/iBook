@@ -49,6 +49,9 @@ class ChatViewModel(
     /** The first resume follows the opening load; any later one has been away and catches up at once. */
     private var resumedBefore = false
 
+    /** The cached thread is for opening on; once anything is on screen it has nothing to add. */
+    private var triedCache = false
+
     init {
         load()
     }
@@ -66,12 +69,22 @@ class ChatViewModel(
         }
     }
 
+    /**
+     * Asks the server for the thread and who it is with. On opening, what was cached last time is
+     * shown while it asks — a host waking from sleep can take a minute — and the server's thread
+     * then takes its place. If the server cannot be reached, the cached thread stays, with no
+     * error card over it, and the checks while the screen is open keep trying.
+     */
     private fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             coroutineScope {
                 val messagesAsync = async { getMessages(friendId) }
                 val friendAsync = async { getFriendDetails(friendId) }
+                if (!triedCache) {
+                    triedCache = true
+                    showCached()
+                }
 
                 val messagesResult = messagesAsync.await()
                 val friend = (friendAsync.await() as? AppResult.Success)?.data
@@ -85,13 +98,32 @@ class ChatViewModel(
                     )
                     when (messagesResult) {
                         is AppResult.Success -> withFriend.copy(
-                            messages = merged(it.messages, messagesResult.data.map { message -> message.toChatMessageUi() }),
+                            messages = replaceThread(
+                                it.messages,
+                                messagesResult.data.map { message -> message.toChatMessageUi() },
+                                holdBackMine = sendsInFlight > 0,
+                            ),
                             errorMessage = null
                         )
                         is AppResult.Error -> withFriend.copy(errorMessage = messagesResult.error.toPresentationMessage())
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun showCached() {
+        val messages = getMessages.cached(friendId)
+        val friend = getFriendDetails.cached(friendId)
+        if (messages == null && friend == null) return
+        _uiState.update {
+            it.copy(
+                friendName = it.friendName.ifEmpty { friend?.name.orEmpty() },
+                friendAvatarUrl = it.friendAvatarUrl ?: friend?.avatarUrl,
+                friendCurrentBookTitle = it.friendCurrentBookTitle ?: friend?.currentBook?.title,
+                // Only into an empty thread: the server's answer, or a message being sent, wins.
+                messages = if (it.messages.isEmpty() && messages != null) messages.map { m -> m.toChatMessageUi() } else it.messages,
+            )
         }
     }
 

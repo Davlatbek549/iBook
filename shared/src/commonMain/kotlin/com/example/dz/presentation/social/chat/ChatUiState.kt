@@ -42,6 +42,21 @@ fun Message.toChatMessageUi(): ChatMessageUi =
     ChatMessageUi(id = id, text = text, fromMe = isMine, sentAtMillis = sentAt.toEpochMilliseconds())
 
 /**
+ * The server's whole thread in place of the stored messages on screen — for opening the thread,
+ * when what is shown may be a cached copy that is behind or holds only the newest part. Anything
+ * still sending or failed stays last, as in [mergeThread], and [holdBackMine] means the same.
+ */
+internal fun replaceThread(
+    onScreen: List<ChatMessageUi>,
+    stored: List<ChatMessageUi>,
+    holdBackMine: Boolean,
+): List<ChatMessageUi> {
+    val shownIds = onScreen.filter { it.status == SendStatus.Sent }.mapTo(HashSet()) { it.id }
+    val unsent = onScreen.filter { it.status != SendStatus.Sent }
+    return stored.filter { !(holdBackMine && it.fromMe && it.id !in shownIds) }.distinctBy { it.id } + unsent
+}
+
+/**
  * Folds a fresh copy of the stored thread into what is on screen, and only ever adds to it.
  *
  * Every stored message already shown stays where it is, and a message is never shown twice: the

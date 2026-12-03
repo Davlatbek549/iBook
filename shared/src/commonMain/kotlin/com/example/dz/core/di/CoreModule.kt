@@ -28,6 +28,7 @@ import com.example.dz.data.local.GoalLocalDataSource
 import com.example.dz.data.local.LibraryLocalDataSource
 import com.example.dz.data.local.LocalDataSource
 import com.example.dz.data.local.LocalDataSourceImpl
+import com.example.dz.data.local.SocialCache
 import com.example.dz.data.local.ReviewLocalDataSource
 import com.example.dz.data.local.db.createDatabase
 import com.example.dz.data.remote.api.ApiConfig
@@ -223,11 +224,12 @@ val coreModule = module {
     factory { StartEmailChangeUseCase(get()) }
     factory { ConfirmEmailChangeUseCase(get()) }
     single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<SocialRepository> { RemoteSocialRepository(get()) }
+    single { SocialCache(get()) }
+    single<SocialRepository> { RemoteSocialRepository(get(), get()) }
     single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<ChatRepository> { RemoteChatRepository(get(), get()) }
+    single<ChatRepository> { RemoteChatRepository(get(), get(), get()) }
     single<NotificationApi> { KtorNotificationApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<NotificationRepository> { RemoteNotificationRepository(get()) }
+    single<NotificationRepository> { RemoteNotificationRepository(get(), get()) }
     single<MembershipRepository> { MembershipRepositoryImpl() }
     single<PaymentRepository> { PaymentRepositoryImpl(get(), get()) }
 

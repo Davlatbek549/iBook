@@ -36,6 +36,9 @@ class FriendListViewModel(
     /** The first resume comes with the opening load; a later one is a return to the screen. */
     private var resumedBefore = false
 
+    /** The cached lists are for opening on; after the first load they have nothing to add. */
+    private var triedCache = false
+
     init {
         load()
     }
@@ -67,6 +70,10 @@ class FriendListViewModel(
      *
      * The unread counts come along, and failing to get them is never the screen's error: a row
      * without a badge is still a correct row.
+     *
+     * On opening, what was cached last time is shown while the server is asked. A list that
+     * fails to refresh keeps what it showed — friends, requests and counts alike — so the screen
+     * still works offline; the error only shows when there is nothing to fall back on.
      */
     private fun load() {
         viewModelScope.launch {
@@ -75,6 +82,10 @@ class FriendListViewModel(
                 val friendsAsync = async { getFriends() }
                 val requestsAsync = async { getFriendRequests() }
                 val chatsAsync = async { getChats() }
+                if (!triedCache) {
+                    triedCache = true
+                    showCached()
+                }
                 val friends = friendsAsync.await()
                 val requests = requestsAsync.await()
                 val unread = chatsAsync.await().unreadCounts()
@@ -89,7 +100,7 @@ class FriendListViewModel(
                     }
                     state.copy(
                         friends = friendRows ?: state.friends,
-                        requests = requestRows ?: emptyList(),
+                        requests = requestRows ?: state.requests,
                         unreadCounts = unread ?: state.unreadCounts,
                         isLoading = false,
                         errorMessage = error?.toPresentationMessage(),
@@ -120,6 +131,21 @@ class FriendListViewModel(
             // Reloaded on failure too: a 404 means the request was already answered elsewhere, and
             // the banner should stop offering it.
             load()
+        }
+    }
+
+    private suspend fun showCached() {
+        val friends = getFriends.cached()
+        val requests = getFriendRequests.cached()
+        val unread = getChats.cached()?.let { AppResult.Success(it).unreadCounts() }
+        if (friends == null && requests == null && unread == null) return
+        _uiState.update { state ->
+            // Only into an empty screen: an answer from the server that beat the cache wins.
+            if (state.friends.isNotEmpty() || state.requests.isNotEmpty()) state else state.copy(
+                friends = friends?.map { it.toFriendRowUi() } ?: state.friends,
+                requests = requests?.map { it.toFriendRequestUi() } ?: state.requests,
+                unreadCounts = unread ?: state.unreadCounts,
+            )
         }
     }
 

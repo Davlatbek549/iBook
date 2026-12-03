@@ -27,10 +27,21 @@ internal class FakeSocialRepository(
     /** What the next accept or decline answers with; success moves the requester into [friends]. */
     var answer: AppResult<Unit> = AppResult.Success(Unit)
 
+    /** What the device kept from last time; null is nothing kept. */
+    var cachedFriends: List<Friend>? = null
+    var cachedRequests: List<FriendRequest>? = null
+
+    /** When set, loading friends waits on it — a server still waking up. */
+    var friendsGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     override suspend fun getFriends(): AppResult<List<Friend>> {
         friendLoads++
+        friendsGate?.await()
         return friends
     }
+
+    override suspend fun getCachedFriends(): List<Friend>? = cachedFriends
+    override suspend fun getCachedFriendRequests(): List<FriendRequest>? = cachedRequests
 
     override suspend fun getFriendDetails(friendId: String): AppResult<Friend> =
         (friends as? AppResult.Success)?.data?.firstOrNull { it.id == friendId }

@@ -11,6 +11,9 @@ internal class FakeChatRepository(
     var chats: AppResult<List<ChatSummary>> = AppResult.Success(emptyList()),
 ) : ChatRepository {
     var chatLoads = 0
+    var cachedChats: List<ChatSummary>? = null
+
+    override suspend fun getCachedChats(): List<ChatSummary>? = cachedChats
 
     override suspend fun getChats(): AppResult<List<ChatSummary>> {
         chatLoads++

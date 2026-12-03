@@ -58,7 +58,17 @@ class NotificationsViewModelTest {
         var mostAtOnce = 0
         val marked = mutableListOf<String>()
 
-        override suspend fun getNotifications() = notifications
+        /** What the device kept from last time; null is nothing kept. */
+        var cached: List<AppNotification>? = null
+        /** When set, loading the feed waits on it — a server still waking up. */
+        var loadGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun getNotifications(): AppResult<List<AppNotification>> {
+            loadGate?.await()
+            return notifications
+        }
+
+        override suspend fun getCachedNotifications(): List<AppNotification>? = cached
 
         override suspend fun markAsRead(notificationId: String): AppResult<AppNotification> {
             inFlight++
@@ -209,5 +219,38 @@ class NotificationsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, vm.uiState.value.unreadCount)
+    }
+
+    // ── Opening on what was there last time ──────────────────────────────────────────────────
+
+    @Test
+    fun `the feed opens on what was there last time, and the server's feed replaces it`() = runTest(dispatcher) {
+        val feed = Feed(AppResult.Success(listOf(note("b", NotificationCategory.Friends, 1), note("a", NotificationCategory.Chat, 2, read = true)))).apply {
+            cached = listOf(note("a", NotificationCategory.Chat, 2))
+            loadGate = CompletableDeferred()
+        }
+        val vm = viewModel(feed)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isFirstLoad, "no spinner: there is something to show")
+        assertEquals(listOf("a"), vm.uiState.value.items.map { it.id })
+        assertEquals(1, vm.uiState.value.unreadCount)
+
+        feed.loadGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("b", "a"), vm.uiState.value.items.map { it.id })
+        assertEquals(1, vm.uiState.value.unreadCount)
+    }
+
+    @Test
+    fun `offline, the feed kept from last time stays, with no error over it`() = runTest(dispatcher) {
+        val feed = Feed(AppResult.Error(AppError.Network)).apply { cached = listOf(note("a", NotificationCategory.Chat, 2)) }
+        val vm = viewModel(feed)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showsError)
+        assertFalse(vm.uiState.value.isEmpty)
+        assertEquals(listOf("a"), vm.uiState.value.items.map { it.id })
     }
 }

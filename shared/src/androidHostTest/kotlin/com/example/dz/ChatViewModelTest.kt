@@ -59,10 +59,18 @@ class ChatViewModelTest {
 
         override suspend fun getChats() = AppResult.Success(emptyList<com.example.dz.domain.model.ChatSummary>())
 
+        /** What the device kept from last time; null is nothing kept. */
+        var cached: List<Message>? = null
+        /** When set, fetching the thread waits on it — a server still waking up. */
+        var fetchGate: CompletableDeferred<Unit>? = null
+
         override suspend fun getMessages(friendId: String): AppResult<List<Message>> {
             fetches++
+            fetchGate?.await()
             return messages
         }
+
+        override suspend fun getCachedMessages(friendId: String): List<Message>? = cached
         override suspend fun sendMessage(friendId: String, text: String): AppResult<Message> {
             sent += text
             sendGate?.await()
@@ -413,5 +421,62 @@ class ChatViewModelTest {
         assertFalse(vm.uiState.value.showsError)
         assertEquals(listOf("m-1"), vm.uiState.value.messages.map { it.id })
         vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    // ── Opening on what was there last time ──────────────────────────────────────────────────
+
+    @Test
+    fun `a thread opens on what was there last time, and the server's whole thread replaces it`() = runTest(dispatcher) {
+        val older = Message("m-0", "me", "maya", "Started The Bear.", Instant.parse("2026-11-29T10:00:00Z"), isMine = true)
+        val thread = Thread(AppResult.Success(listOf(older, fromMaya, replyFromMaya))).apply {
+            // Only the newest is kept, and it is behind the server.
+            cached = listOf(fromMaya)
+            fetchGate = CompletableDeferred()
+        }
+        // Asking for Maya herself fails: her name can only come from the friends kept.
+        val social = FakeSocialRepository(AppResult.Error(AppError.Timeout)).apply { cachedFriends = listOf(maya) }
+        val vm = ChatViewModel("maya", GetMessagesUseCase(thread), SendMessageUseCase(thread), GetFriendDetailsUseCase(social), now = { tappedAt })
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isFirstLoad, "no spinner: there is something to show")
+        assertEquals(listOf("m-1"), vm.uiState.value.messages.map { it.id })
+        assertEquals("Maya Okonjo", vm.uiState.value.friendName, "who it is with, from the friends kept")
+
+        thread.fetchGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        // Older messages the cache did not hold come in above it, in the server's order.
+        assertEquals(listOf("m-0", "m-1", "m-2"), vm.uiState.value.messages.map { it.id })
+        assertEquals("Maya Okonjo", vm.uiState.value.friendName, "a failed lookup does not blank what was known")
+    }
+
+    @Test
+    fun `offline, the thread kept from last time stays, with no error card over it`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Error(AppError.Network)).apply { cached = listOf(fromMaya) }
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showsError)
+        assertEquals(listOf("m-1"), vm.uiState.value.messages.map { it.id })
+    }
+
+    @Test
+    fun `a message sent before the server answers is still there, last, when it does`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya, replyFromMaya))).apply {
+            cached = listOf(fromMaya)
+            fetchGate = CompletableDeferred()
+            sendAnswer = { AppResult.Error(AppError.Network) }
+        }
+        val vm = viewModel(thread)
+        runCurrent()
+        vm.onEvent(ChatEvent.ComposerChanged("Hello?"))
+        vm.onEvent(ChatEvent.SendClicked)
+        runCurrent()
+
+        thread.fetchGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Finished The Bear.", "Which chapter?", "Hello?"), vm.uiState.value.messages.map { it.text })
+        assertEquals(SendStatus.Failed, vm.uiState.value.messages.last().status)
     }
 }
