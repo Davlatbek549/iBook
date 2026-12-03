@@ -38,6 +38,7 @@ import com.example.dz.presentation.book.review.BookReviewEffect
 import com.example.dz.presentation.book.review.BookReviewViewModel
 import com.example.dz.presentation.book.review.BookReviewScreen
 import com.example.dz.presentation.social.chat.ChatEffect
+import com.example.dz.presentation.social.chat.ChatEvent
 import com.example.dz.presentation.social.chat.ChatScreen
 import com.example.dz.presentation.social.chat.ChatViewModel
 import com.example.dz.presentation.collections.details.CollectionDetails
@@ -1210,6 +1211,12 @@ fun DZNavGraph() {
                             }
                         }
                     }
+                }
+
+                // Replies are checked for only while the thread is in front of the reader.
+                LifecycleResumeEffect(chatViewModel) {
+                    chatViewModel.onEvent(ChatEvent.ScreenResumed)
+                    onPauseOrDispose { chatViewModel.onEvent(ChatEvent.ScreenPaused) }
                 }
 
                 ChatScreen(

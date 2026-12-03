@@ -11,4 +11,10 @@ sealed interface ChatEvent {
 
     /** Send again a message that failed: [messageId] is the one still on screen marked "Not sent". */
     data class RetrySendClicked(val messageId: String) : ChatEvent
+
+    /** The screen is in front of the reader: the thread is checked for replies while it stays there. */
+    data object ScreenResumed : ChatEvent
+
+    /** The screen left the front — another screen, the app in the background: checking stops. */
+    data object ScreenPaused : ChatEvent
 }

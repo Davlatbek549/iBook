@@ -18,8 +18,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
@@ -28,6 +31,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,8 +55,12 @@ class ChatViewModelTest {
             AppResult.Success(Message("stored-$text", "me", "maya", text, Instant.parse("2026-12-01T09:30:00Z"), isMine = true))
         }
         var sendGate: CompletableDeferred<Unit>? = null
+        var fetches = 0
 
-        override suspend fun getMessages(friendId: String) = messages
+        override suspend fun getMessages(friendId: String): AppResult<List<Message>> {
+            fetches++
+            return messages
+        }
         override suspend fun sendMessage(friendId: String, text: String): AppResult<Message> {
             sent += text
             sendGate?.await()
@@ -206,5 +215,201 @@ class ChatViewModelTest {
         vm.onEvent(ChatEvent.FriendClicked)
 
         assertEquals(ChatEffect.NavigateToFriendDetail("maya"), vm.effects.first())
+    }
+
+    // ── Checking for replies while the thread is open ─────────────────────────────────────────
+
+    private val replyFromMaya = Message("m-2", "maya", "me", "Which chapter?", Instant.parse("2026-12-01T09:40:00Z"))
+
+    private fun TestScope.wait(duration: Duration) {
+        advanceTimeBy(duration.inWholeMilliseconds)
+        runCurrent()
+    }
+
+    @Test
+    fun `a reply that arrives while the thread is open shows without leaving it`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ScreenResumed)
+
+        thread.messages = AppResult.Success(listOf(fromMaya, replyFromMaya))
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertEquals(listOf("m-1", "m-2"), vm.uiState.value.messages.map { it.id })
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `checking runs every five seconds while open, and stops when the screen is not`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        assertEquals(1, thread.fetches)
+
+        vm.onEvent(ChatEvent.ScreenResumed)
+        // The opening load has just answered: the first check waits a full interval, not zero.
+        runCurrent()
+        assertEquals(1, thread.fetches)
+        wait(ChatViewModel.POLL_INTERVAL)
+        wait(ChatViewModel.POLL_INTERVAL)
+        assertEquals(3, thread.fetches)
+
+        vm.onEvent(ChatEvent.ScreenPaused)
+        wait(60.seconds)
+        assertEquals(3, thread.fetches)
+
+        // Back in front after being away: it catches up at once, then on the interval again.
+        vm.onEvent(ChatEvent.ScreenResumed)
+        runCurrent()
+        assertEquals(4, thread.fetches)
+        wait(ChatViewModel.POLL_INTERVAL)
+        assertEquals(5, thread.fetches)
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a resume while already checking does not start a second check`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+
+        vm.onEvent(ChatEvent.ScreenResumed)
+        vm.onEvent(ChatEvent.ScreenResumed)
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertEquals(2, thread.fetches)
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a server that does not answer is asked less and less often, and normally once it does`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ScreenResumed)
+        thread.messages = AppResult.Error(AppError.Network)
+
+        // 5 s, then each failure doubles the wait: 10, 20, 40, and never past a minute.
+        for ((gap, fetchesAfter) in listOf(5 to 2, 10 to 3, 20 to 4, 40 to 5, 60 to 6, 60 to 7)) {
+            wait((gap - 1).seconds)
+            assertEquals(fetchesAfter - 1, thread.fetches, "not yet, ${gap - 1} s into a $gap s wait")
+            wait(1.seconds)
+            assertEquals(fetchesAfter, thread.fetches, "after a $gap s wait")
+        }
+
+        thread.messages = AppResult.Success(listOf(fromMaya, replyFromMaya))
+        wait(60.seconds)
+        assertEquals(8, thread.fetches)
+        wait(ChatViewModel.POLL_INTERVAL)
+        assertEquals(9, thread.fetches)
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a failed check leaves the thread as it was and shows no error`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ScreenResumed)
+
+        thread.messages = AppResult.Error(AppError.Timeout)
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertEquals(listOf("m-1"), vm.uiState.value.messages.map { it.id })
+        assertEquals(null, vm.uiState.value.errorMessage)
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a check while a send is out does not show that message twice`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya))).apply { sendGate = CompletableDeferred() }
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ScreenResumed)
+
+        vm.onEvent(ChatEvent.ComposerChanged("Chapter two."))
+        vm.onEvent(ChatEvent.SendClicked)
+        runCurrent()
+        // The server has stored it, but its answer to the send is still on the way. The check
+        // sees it — and a reply after it.
+        val stored = Message("stored-Chapter two.", "me", "maya", "Chapter two.", Instant.parse("2026-12-01T09:30:00Z"), isMine = true)
+        thread.messages = AppResult.Success(listOf(fromMaya, stored, replyFromMaya))
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertEquals(
+            listOf("Finished The Bear." to SendStatus.Sent, "Which chapter?" to SendStatus.Sent, "Chapter two." to SendStatus.Sending),
+            vm.uiState.value.messages.map { it.text to it.status },
+        )
+
+        thread.sendGate!!.complete(Unit)
+        runCurrent()
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        val messages = vm.uiState.value.messages
+        assertEquals(1, messages.count { it.text == "Chapter two." })
+        assertEquals(listOf("m-1", "m-2", "stored-Chapter two."), messages.map { it.id })
+        assertTrue(messages.all { it.status == SendStatus.Sent })
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a message that failed to send survives every check, last, ready to retry`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya))).apply { sendAnswer = { AppResult.Error(AppError.Network) } }
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ComposerChanged("Still here?"))
+        vm.onEvent(ChatEvent.SendClicked)
+        advanceUntilIdle()
+        val failedId = vm.uiState.value.messages.last().id
+
+        vm.onEvent(ChatEvent.ScreenResumed)
+        thread.messages = AppResult.Success(listOf(fromMaya, replyFromMaya))
+        wait(ChatViewModel.POLL_INTERVAL)
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        val messages = vm.uiState.value.messages
+        assertEquals(listOf("m-1", "m-2", failedId), messages.map { it.id })
+        assertEquals(SendStatus.Failed, messages.last().status)
+        assertEquals("Still here?", messages.last().text)
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a check only ever adds after what is shown, and leaves an unchanged thread alone`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Success(listOf(fromMaya, replyFromMaya)))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        vm.onEvent(ChatEvent.ScreenResumed)
+        val before = vm.uiState.value.messages
+
+        wait(ChatViewModel.POLL_INTERVAL)
+        // Nothing new: the very same list, so nothing on screen redraws or shifts.
+        assertTrue(before === vm.uiState.value.messages)
+
+        // The answer repeats ids and comes back in another order: what is shown keeps its place,
+        // and only the one new message is added, after it.
+        val later = Message("m-3", "maya", "me", "Mine too.", Instant.parse("2026-12-01T09:41:00Z"))
+        thread.messages = AppResult.Success(listOf(replyFromMaya, fromMaya, later, later))
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertEquals(listOf("m-1", "m-2", "m-3"), vm.uiState.value.messages.map { it.id })
+        vm.onEvent(ChatEvent.ScreenPaused)
+    }
+
+    @Test
+    fun `a thread that failed to open fills in when a later check gets through`() = runTest(dispatcher) {
+        val thread = Thread(AppResult.Error(AppError.Timeout))
+        val vm = viewModel(thread)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showsError)
+        vm.onEvent(ChatEvent.ScreenResumed)
+
+        thread.messages = AppResult.Success(listOf(fromMaya))
+        wait(ChatViewModel.POLL_INTERVAL)
+
+        assertFalse(vm.uiState.value.showsError)
+        assertEquals(listOf("m-1"), vm.uiState.value.messages.map { it.id })
+        vm.onEvent(ChatEvent.ScreenPaused)
     }
 }
