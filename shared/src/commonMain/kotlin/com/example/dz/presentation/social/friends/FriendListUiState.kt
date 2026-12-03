@@ -13,6 +13,11 @@ data class FriendListUiState(
     val answeringRequestIds: Set<String> = emptySet(),
     /** Why the last accept or decline failed, shown in the sheet. */
     val requestError: String? = null,
+    /**
+     * Unopened messages per friend id, from `/chats`. A friend not in it has none. Kept as it was
+     * when a refresh fails: a count a minute old is closer to true than no count at all.
+     */
+    val unreadCounts: Map<String, Int> = emptyMap(),
     val isLoading: Boolean = false,
     val errorMessage: String? = null
 ) {
@@ -24,6 +29,8 @@ data class FriendListUiState(
     // what "reading now" means — the one split the contract supports.
     val readingNow: List<FriendRowUi> get() = filtered.filter { it.currentBookTitle != null }
     val quietLately: List<FriendRowUi> get() = filtered.filter { it.currentBookTitle == null }
+
+    fun unreadFor(friendId: String): Int = unreadCounts[friendId] ?: 0
 
     /** Nothing loaded yet and nothing to show instead — the first load, not a reload. */
     val isFirstLoad: Boolean get() = isLoading && friends.isEmpty() && requests.isEmpty()

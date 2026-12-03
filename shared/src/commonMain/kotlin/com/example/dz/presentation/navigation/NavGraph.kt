@@ -51,6 +51,7 @@ import com.example.dz.presentation.collections.edit.CollectionsEditScreen
 import com.example.dz.presentation.collections.edit.CollectionsEditEffect
 import com.example.dz.presentation.collections.edit.CollectionsEditViewModel
 import com.example.dz.presentation.social.friends.FriendListEffect
+import com.example.dz.presentation.social.friends.FriendListEvent
 import com.example.dz.presentation.social.friends.FriendListScreen
 import com.example.dz.presentation.social.friends.FriendListViewModel
 import com.example.dz.presentation.auth.forgot_password.ForgotPasswordEffect
@@ -1159,6 +1160,12 @@ fun DZNavGraph() {
                                 navController.navigate(Routes.friendDetail(routeKey(effect.friendId)))
                         }
                     }
+                }
+
+                // Coming back from a chat is when a badge goes down: opening the thread marked it read.
+                LifecycleResumeEffect(friendListViewModel) {
+                    friendListViewModel.onEvent(FriendListEvent.ScreenResumed)
+                    onPauseOrDispose { }
                 }
 
                 FriendListScreen(

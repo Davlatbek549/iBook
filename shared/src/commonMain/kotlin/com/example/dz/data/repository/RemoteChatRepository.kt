@@ -5,6 +5,7 @@ import com.example.dz.data.local.LocalDataSource
 import com.example.dz.data.mapper.ChatMapper
 import com.example.dz.data.remote.api.ChatApi
 import com.example.dz.data.remote.runRemote
+import com.example.dz.domain.model.ChatSummary
 import com.example.dz.domain.model.Message
 import com.example.dz.domain.repository.ChatRepository
 
@@ -17,6 +18,11 @@ class RemoteChatRepository(
     private val api: ChatApi,
     private val local: LocalDataSource,
 ) : ChatRepository {
+
+    override suspend fun getChats(): AppResult<List<ChatSummary>> {
+        val me = local.getUserId()
+        return runRemote { api.chats().map { ChatMapper.toDomain(it, me) } }
+    }
 
     override suspend fun getMessages(friendId: String): AppResult<List<Message>> {
         val me = local.getUserId()

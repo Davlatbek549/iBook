@@ -57,6 +57,8 @@ class ChatViewModelTest {
         var sendGate: CompletableDeferred<Unit>? = null
         var fetches = 0
 
+        override suspend fun getChats() = AppResult.Success(emptyList<com.example.dz.domain.model.ChatSummary>())
+
         override suspend fun getMessages(friendId: String): AppResult<List<Message>> {
             fetches++
             return messages
