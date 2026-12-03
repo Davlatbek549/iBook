@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -51,12 +55,14 @@ import dz.shared.generated.resources.friends_loading
 import dz.shared.generated.resources.friends_no_book_open
 import dz.shared.generated.resources.friends_read_ago
 import dz.shared.generated.resources.friends_read_just_now
+import dz.shared.generated.resources.friends_unread_messages
 import dz.shared.generated.resources.friends_quiet_lately
 import dz.shared.generated.resources.friends_reading_book
 import dz.shared.generated.resources.friends_search
 import dz.shared.generated.resources.friends_title
 import dz.shared.generated.resources.friend_reading_now
 import dz.shared.generated.resources.nav_back
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -169,6 +175,7 @@ fun FriendListScreen(
                             shortAge(readAt, now)?.let { stringResource(Res.string.friends_read_ago, it) }
                                 ?: stringResource(Res.string.friends_read_just_now)
                         },
+                        unread = uiState.unreadFor(friend.id),
                         modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                         onClick = { onEvent(FriendListEvent.FriendClicked(friend.id)) },
                     )
@@ -188,6 +195,7 @@ fun FriendListScreen(
                     FriendRow(
                         friend = friend,
                         subtitle = stringResource(Res.string.friends_no_book_open),
+                        unread = uiState.unreadFor(friend.id),
                         modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                         onClick = { onEvent(FriendListEvent.FriendClicked(friend.id)) },
                     )
@@ -260,6 +268,8 @@ private fun FriendRow(
     subtitle: String,
     modifier: Modifier = Modifier,
     time: String? = null,
+    /** Messages from them the reader has not opened. Zero draws nothing. */
+    unread: Int = 0,
     onClick: () -> Unit,
 ) {
     Row(
@@ -303,6 +313,33 @@ private fun FriendRow(
                 color = OrganicColors.accent700
             )
         }
+        if (unread > 0) {
+            UnreadBadge(count = unread)
+        }
+    }
+}
+
+/** How many messages are waiting, on the right of the row: "1" to "9", then "9+". */
+@Composable
+private fun UnreadBadge(count: Int) {
+    val description = pluralStringResource(Res.plurals.friends_unread_messages, count, count)
+    Box(
+        modifier = Modifier
+            .heightIn(min = 20.dp)
+            .widthIn(min = 20.dp)
+            .clip(CircleShape)
+            .background(OrganicColors.accent700)
+            .padding(horizontal = 6.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (count > 9) "9+" else count.toString(),
+            fontFamily = organicBodyFontFamily(),
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            color = Color.White,
+        )
     }
 }
 

@@ -38,6 +38,7 @@ import com.example.dz.presentation.book.review.BookReviewEffect
 import com.example.dz.presentation.book.review.BookReviewViewModel
 import com.example.dz.presentation.book.review.BookReviewScreen
 import com.example.dz.presentation.social.chat.ChatEffect
+import com.example.dz.presentation.social.chat.ChatEvent
 import com.example.dz.presentation.social.chat.ChatScreen
 import com.example.dz.presentation.social.chat.ChatViewModel
 import com.example.dz.presentation.collections.details.CollectionDetails
@@ -50,6 +51,7 @@ import com.example.dz.presentation.collections.edit.CollectionsEditScreen
 import com.example.dz.presentation.collections.edit.CollectionsEditEffect
 import com.example.dz.presentation.collections.edit.CollectionsEditViewModel
 import com.example.dz.presentation.social.friends.FriendListEffect
+import com.example.dz.presentation.social.friends.FriendListEvent
 import com.example.dz.presentation.social.friends.FriendListScreen
 import com.example.dz.presentation.social.friends.FriendListViewModel
 import com.example.dz.presentation.auth.forgot_password.ForgotPasswordEffect
@@ -1160,6 +1162,12 @@ fun DZNavGraph() {
                     }
                 }
 
+                // Coming back from a chat is when a badge goes down: opening the thread marked it read.
+                LifecycleResumeEffect(friendListViewModel) {
+                    friendListViewModel.onEvent(FriendListEvent.ScreenResumed)
+                    onPauseOrDispose { }
+                }
+
                 FriendListScreen(
                     uiState = uiState,
                     onEvent = friendListViewModel::onEvent
@@ -1210,6 +1218,12 @@ fun DZNavGraph() {
                             }
                         }
                     }
+                }
+
+                // Replies are checked for only while the thread is in front of the reader.
+                LifecycleResumeEffect(chatViewModel) {
+                    chatViewModel.onEvent(ChatEvent.ScreenResumed)
+                    onPauseOrDispose { chatViewModel.onEvent(ChatEvent.ScreenPaused) }
                 }
 
                 ChatScreen(

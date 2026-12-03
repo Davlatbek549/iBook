@@ -13,14 +13,21 @@ import kotlin.time.Instant
 
 /**
  * dz-server's `/messages/{friendId}`: one thread, and sending into it. Both answer 404 for anyone
- * who is not an accepted friend.
+ * who is not an accepted friend. And `/chats`: one line per friend, with how many of their
+ * messages the reader has not opened.
  */
 interface ChatApi {
+    /** Every accepted friend, with or without a message between you. Read-only on the server. */
+    suspend fun chats(): List<ChatDto>
+
     suspend fun messages(friendId: String): List<MessageDto>
     suspend fun send(friendId: String, text: String): MessageDto
 }
 
 class KtorChatApi(private val client: HttpClient, private val baseUrl: String) : ChatApi {
+
+    override suspend fun chats(): List<ChatDto> =
+        client.get("$baseUrl/chats").body<ChatsResponseDto>().chats
 
     override suspend fun messages(friendId: String): List<MessageDto> =
         client.get("$baseUrl/messages/${friendId.encodeURLPathPart()}").body<MessagesResponseDto>().messages
@@ -32,6 +39,24 @@ class KtorChatApi(private val client: HttpClient, private val baseUrl: String) :
             setBody(SendMessageRequestDto(text))
         }.body()
 }
+
+@Serializable
+data class ChatsResponseDto(val chats: List<ChatDto>)
+
+@Serializable
+data class ChatDto(
+    val friend: ChatFriendDto,
+    val lastMessage: MessageDto? = null,
+    val unreadCount: Int = 0,
+)
+
+/** The server's `ChatFriendSummary`. */
+@Serializable
+data class ChatFriendDto(
+    val id: String,
+    val name: String,
+    val avatarUrl: String? = null,
+)
 
 @Serializable
 data class MessagesResponseDto(val messages: List<MessageDto>)

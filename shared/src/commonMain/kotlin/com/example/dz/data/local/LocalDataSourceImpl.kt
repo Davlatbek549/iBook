@@ -29,8 +29,9 @@ private val USER_DATA_PREFIXES = listOf(
     "selected_payment_method",
     "purchase_status_",
     // Written by the social and notification stubs before they read from dz-server. Nothing writes
-    // them now (friends, chats and notifications live on the server and are not kept here), but an
-    // install upgraded from then may still hold some, and they are that account's.
+    // them now (the last-known copies of friends, chats and notifications are SocialCache's, keyed
+    // per account and erased below), but an install upgraded from then may still hold some, and
+    // they are that account's.
     "invited_",
     "unread_",
     "notif_read_",
@@ -135,6 +136,8 @@ class LocalDataSourceImpl(private val settings: Settings) : LocalDataSource {
                 when {
                     key.startsWith("reading_sync_account_") -> key == "reading_sync_account_$owner"
                     key.startsWith("reader_account_") -> key.startsWith("reader_account_${owner}_")
+                    // Last-known friends, chats and notifications: this account's, not another's.
+                    key.startsWith(SocialCache.PREFIX) -> key.startsWith("${SocialCache.PREFIX}${owner}_")
                     else -> USER_DATA_PREFIXES.any { key.startsWith(it) }
                 }
             }
