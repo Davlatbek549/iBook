@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,8 +42,15 @@ import com.example.dz.designsystem.components.organic.organicIdentityTint
 import com.example.dz.designsystem.theme.OrganicColors
 import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
+import com.example.dz.core.time.currentEpochMillis
+import com.example.dz.presentation.common.shortAge
+import com.example.dz.presentation.social.common.SocialErrorCard
+import com.example.dz.presentation.social.common.SocialLoadingCard
 import dz.shared.generated.resources.Res
+import dz.shared.generated.resources.friends_loading
 import dz.shared.generated.resources.friends_no_book_open
+import dz.shared.generated.resources.friends_read_ago
+import dz.shared.generated.resources.friends_read_just_now
 import dz.shared.generated.resources.friends_quiet_lately
 import dz.shared.generated.resources.friends_reading_book
 import dz.shared.generated.resources.friends_search
@@ -55,9 +63,13 @@ import org.jetbrains.compose.resources.stringResource
  * Friends — search, then who is reading right now against who has gone quiet. An empty roster
  * never renders here at all: [FriendListViewModel] hands off to the dedicated empty screen instead.
  *
- * The handoff's "2 friend requests" banner and per-row "2h ago" timestamps have no source — there
- * is no pending-request concept in the domain and no last-active timestamp on a friend — so both
- * are left out rather than shown as numbers that can never change or a request nothing can act on.
+ * Everything here is dz-server's `/friends`. A reading-now row's time is when that friend last read
+ * their current book — the only clock the contract carries. Nothing says when a quiet friend was
+ * last around, so those rows have no time at all rather than one that looks measured. "3 shared
+ * shelves" has no source either and is left out.
+ *
+ * Friend requests waiting on the reader sit in the banner under search; Review opens them in a
+ * sheet (see [FriendRequestsSheet]).
  *
  * Geometry from `dz-all-screens.html`.
  */
@@ -67,6 +79,10 @@ fun FriendListScreen(
     onEvent: (FriendListEvent) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Read once per composition of the screen, not per row: every "2h ago" on the list is measured
+    // from the same moment.
+    val now = remember(uiState.friends, uiState.requests) { currentEpochMillis() }
+
     OrganicScreen(modifier = modifier) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -108,6 +124,34 @@ fun FriendListScreen(
                 )
             }
 
+            if (uiState.requests.isNotEmpty()) {
+                item(key = "requests") {
+                    FriendRequestsBanner(
+                        requests = uiState.requests,
+                        onReview = { onEvent(FriendListEvent.ReviewRequestsClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+            }
+
+            val errorMessage = uiState.errorMessage
+            if (uiState.isFirstLoad) {
+                item(key = "loading") {
+                    SocialLoadingCard(
+                        title = stringResource(Res.string.friends_loading),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+            } else if (uiState.showsError && errorMessage != null) {
+                item(key = "error") {
+                    SocialErrorCard(
+                        message = errorMessage,
+                        onRetry = { onEvent(FriendListEvent.RetryClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+            }
+
             if (uiState.readingNow.isNotEmpty()) {
                 item(key = "reading-now-label") {
                     OrganicKicker(
@@ -121,6 +165,10 @@ fun FriendListScreen(
                     FriendRow(
                         friend = friend,
                         subtitle = stringResource(Res.string.friends_reading_book, friend.currentBookTitle.orEmpty()),
+                        time = friend.lastReadAtMillis?.let { readAt ->
+                            shortAge(readAt, now)?.let { stringResource(Res.string.friends_read_ago, it) }
+                                ?: stringResource(Res.string.friends_read_just_now)
+                        },
                         modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
                         onClick = { onEvent(FriendListEvent.FriendClicked(friend.id)) },
                     )
@@ -145,6 +193,18 @@ fun FriendListScreen(
                     )
                 }
             }
+        }
+
+        if (uiState.isReviewingRequests && uiState.requests.isNotEmpty()) {
+            FriendRequestsSheet(
+                requests = uiState.requests,
+                answeringIds = uiState.answeringRequestIds,
+                error = uiState.requestError,
+                now = now,
+                onAccept = { onEvent(FriendListEvent.AcceptRequestClicked(it)) },
+                onDecline = { onEvent(FriendListEvent.DeclineRequestClicked(it)) },
+                onDismiss = { onEvent(FriendListEvent.RequestsDismissed) },
+            )
         }
     }
 }
@@ -199,6 +259,7 @@ private fun FriendRow(
     friend: FriendRowUi,
     subtitle: String,
     modifier: Modifier = Modifier,
+    time: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -231,6 +292,15 @@ private fun FriendRow(
                 fontSize = 12.sp,
                 lineHeight = 16.8.sp,
                 color = OrganicColors.neutral700
+            )
+        }
+        if (time != null) {
+            Text(
+                text = time,
+                fontFamily = organicBodyFontFamily(),
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                color = OrganicColors.accent700
             )
         }
     }

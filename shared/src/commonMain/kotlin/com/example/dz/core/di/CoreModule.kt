@@ -4,6 +4,12 @@ import com.example.dz.core.auth.SessionEnded
 import com.example.dz.data.remote.api.ReadingDataApi
 import com.example.dz.data.remote.api.KtorReadingDataApi
 import com.example.dz.data.remote.api.KtorProfileApi
+import com.example.dz.data.remote.api.KtorSocialApi
+import com.example.dz.data.remote.api.ChatApi
+import com.example.dz.data.remote.api.KtorNotificationApi
+import com.example.dz.data.remote.api.NotificationApi
+import com.example.dz.data.remote.api.KtorChatApi
+import com.example.dz.data.remote.api.SocialApi
 import com.example.dz.data.remote.api.ProfileApi
 import com.example.dz.data.repository.RemoteProfileRepository
 import com.example.dz.domain.repository.ProfileRepository
@@ -33,7 +39,7 @@ import com.example.dz.data.remote.api.KtorOpenLibraryApi
 import com.example.dz.data.remote.api.OpenLibraryApi
 import com.example.dz.data.remote.api.createAuthHttpClient
 import com.example.dz.data.remote.api.createRemoteHttpClient
-import com.example.dz.data.repository.ChatRepositoryImpl
+import com.example.dz.data.repository.RemoteChatRepository
 import com.example.dz.data.repository.DownloadRepositoryImpl
 import com.example.dz.data.repository.LocalDeviceDataRepository
 import com.example.dz.data.repository.LocalSearchHistoryRepository
@@ -44,11 +50,11 @@ import com.example.dz.data.repository.LocalReadingPositionRepository
 import com.example.dz.data.repository.LocalReviewRepository
 import com.example.dz.data.repository.LocalLibraryRepository
 import com.example.dz.data.repository.MembershipRepositoryImpl
-import com.example.dz.data.repository.NotificationRepositoryImpl
+import com.example.dz.data.repository.RemoteNotificationRepository
 import com.example.dz.data.repository.PaymentRepositoryImpl
 import com.example.dz.data.repository.RemoteAuthRepository
 import com.example.dz.data.repository.RemoteBookRepository
-import com.example.dz.data.repository.SocialRepositoryImpl
+import com.example.dz.data.repository.RemoteSocialRepository
 import com.example.dz.data.repository.UserRepositoryImpl
 import com.example.dz.domain.repository.AuthRepository
 import com.example.dz.domain.repository.BookRepository
@@ -88,7 +94,6 @@ import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
 import com.example.dz.domain.usecase.book.SearchBooksUseCase
 import com.example.dz.domain.usecase.book.DeleteDownloadUseCase
 import com.example.dz.domain.usecase.book.DownloadBookUseCase
-import com.example.dz.domain.usecase.chat.GetChatsUseCase
 import com.example.dz.domain.usecase.chat.GetMessagesUseCase
 import com.example.dz.domain.usecase.chat.SendMessageUseCase
 import com.example.dz.domain.usecase.collection.CreateCollectionUseCase
@@ -116,7 +121,11 @@ import com.example.dz.domain.usecase.search.GetRecentSearchesUseCase
 import com.example.dz.domain.usecase.search.SaveRecentSearchUseCase
 import com.example.dz.domain.usecase.social.GetFriendDetailsUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
-import com.example.dz.domain.usecase.social.InviteFriendUseCase
+import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
+import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
+import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
+import com.example.dz.domain.usecase.social.GetSuggestedReadersUseCase
+import com.example.dz.domain.usecase.social.SendFriendRequestUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.domain.usecase.user.UpdateProfileUseCase
 import com.example.dz.presentation.auth.forgot_password.ForgotPasswordViewModel
@@ -212,9 +221,12 @@ val coreModule = module {
     factory { SaveProfileImageUseCase(get()) }
     factory { StartEmailChangeUseCase(get()) }
     factory { ConfirmEmailChangeUseCase(get()) }
-    single<SocialRepository> { SocialRepositoryImpl(get()) }
-    single<ChatRepository> { ChatRepositoryImpl(get()) }
-    single<NotificationRepository> { NotificationRepositoryImpl(get()) }
+    single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<SocialRepository> { RemoteSocialRepository(get()) }
+    single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<ChatRepository> { RemoteChatRepository(get(), get()) }
+    single<NotificationApi> { KtorNotificationApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
+    single<NotificationRepository> { RemoteNotificationRepository(get()) }
     single<MembershipRepository> { MembershipRepositoryImpl() }
     single<PaymentRepository> { PaymentRepositoryImpl(get(), get()) }
 
@@ -285,10 +297,13 @@ val coreModule = module {
     factory { DeleteCollectionUseCase(get()) }
 
     factory { GetFriendsUseCase(get()) }
+    factory { GetFriendRequestsUseCase(get()) }
+    factory { AcceptFriendRequestUseCase(get()) }
+    factory { DeclineFriendRequestUseCase(get()) }
     factory { GetFriendDetailsUseCase(get()) }
-    factory { InviteFriendUseCase(get()) }
+    factory { GetSuggestedReadersUseCase(get()) }
+    factory { SendFriendRequestUseCase(get()) }
 
-    factory { GetChatsUseCase(get()) }
     factory { GetMessagesUseCase(get()) }
     factory { SendMessageUseCase(get()) }
 
@@ -346,9 +361,9 @@ val coreModule = module {
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { SettingsViewModel(get(), get(), get(), get(), get()) }
 
-    factory { FriendListViewModel(get()) }
+    factory { FriendListViewModel(get(), get(), get(), get()) }
     factory { (friendId: String) -> FriendDetailViewModel(friendId, get()) }
     factory { (friendId: String) -> ChatViewModel(friendId, get(), get(), get()) }
-    factory { InviteFriendsViewModel(get()) }
-    factory { NoFriendsViewModel() }
+    factory { InviteFriendsViewModel(get(), get()) }
+    factory { NoFriendsViewModel(get()) }
 }

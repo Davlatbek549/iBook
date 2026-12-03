@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.sp
 import com.example.dz.designsystem.components.icons.OrganicIcons
 import com.example.dz.designsystem.components.organic.ORGANIC_GUTTER
 import com.example.dz.designsystem.components.organic.ORGANIC_TAB_BAR_CLEARANCE
-import com.example.dz.designsystem.components.organic.OrganicAvatar
 import com.example.dz.designsystem.components.organic.OrganicCircleIconButton
 import com.example.dz.designsystem.components.organic.OrganicKicker
 import com.example.dz.designsystem.components.organic.OrganicScreen
@@ -51,12 +50,25 @@ import dz.shared.generated.resources.notif_time_ago
 import dz.shared.generated.resources.notif_title
 import dz.shared.generated.resources.notif_today
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.alpha
+import com.example.dz.core.time.currentEpochMillis
+import com.example.dz.domain.model.NotificationCategory
+import com.example.dz.presentation.common.shortAge
+import com.example.dz.presentation.social.common.SocialErrorCard
+import com.example.dz.presentation.social.common.SocialLoadingCard
+import dz.shared.generated.resources.notif_just_now
+import dz.shared.generated.resources.notif_loading
+import dz.shared.generated.resources.notif_mark_all_failed
 
 /**
  * Notifications — unread count, four filter chips, then everything grouped into Today and
- * Earlier. Every row leads with the same initial-circle treatment the rest of the app uses for
- * identity: nothing in the data says what kind of event a notification is, so there is no real
- * per-type icon to draw instead.
+ * Earlier by each notification's `createdAt` in the reader's own timezone. Each row leads with the
+ * icon for what the server says it is about: friends, chat, goals, store, or anything else.
+ *
+ * Mark all read turns rows read as the server confirms them. Any it could not mark stay unread,
+ * and a line under the header says how many, so pressing it again finishes the job.
  *
  * Geometry from `dz-all-screens.html`.
  */
@@ -66,6 +78,8 @@ fun NotificationsScreen(
     onEvent: (NotificationsEvent) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val now = remember(uiState.items) { currentEpochMillis() }
+
     OrganicScreen(modifier = modifier) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
@@ -114,9 +128,12 @@ fun NotificationsScreen(
                             )
                         }
                     }
+                    val canMarkAll = uiState.unreadCount > 0 && !uiState.isMarkingAllRead
                     Text(
                         text = stringResource(Res.string.notif_mark_all),
-                        modifier = Modifier.clickable(role = Role.Button) { onEvent(NotificationsEvent.MarkAllReadClicked) },
+                        modifier = Modifier
+                            .alpha(if (canMarkAll) 1f else 0.45f)
+                            .clickable(enabled = canMarkAll, role = Role.Button) { onEvent(NotificationsEvent.MarkAllReadClicked) },
                         fontFamily = organicBodyFontFamily(),
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -153,7 +170,36 @@ fun NotificationsScreen(
                 }
             }
 
-            if (uiState.visibleItems.isEmpty()) {
+            if (uiState.markAllFailedCount > 0) {
+                item(key = "mark-all-failed") {
+                    Text(
+                        text = stringResource(Res.string.notif_mark_all_failed, uiState.markAllFailedCount),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                        fontFamily = organicBodyFontFamily(),
+                        fontSize = 13.sp,
+                        lineHeight = 19.5.sp,
+                        color = OrganicColors.accent700
+                    )
+                }
+            }
+
+            val errorMessage = uiState.errorMessage
+            if (uiState.isFirstLoad) {
+                item(key = "loading") {
+                    SocialLoadingCard(
+                        title = stringResource(Res.string.notif_loading),
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+            } else if (uiState.showsError && errorMessage != null) {
+                item(key = "error") {
+                    SocialErrorCard(
+                        message = errorMessage,
+                        onRetry = { onEvent(NotificationsEvent.RetryClicked) },
+                        modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                    )
+                }
+            } else if (uiState.isEmpty) {
                 item(key = "empty") {
                     Text(
                         text = stringResource(Res.string.notif_empty),
@@ -172,6 +218,7 @@ fun NotificationsScreen(
                     val item = uiState.todayItems[index]
                     NotificationRow(
                         item = item,
+                        now = now,
                         modifier = Modifier.padding(horizontal = 20.dp),
                         onClick = { onEvent(NotificationsEvent.NotificationClicked(item.id)) },
                     )
@@ -185,6 +232,7 @@ fun NotificationsScreen(
                     val item = uiState.earlierItems[index]
                     NotificationRow(
                         item = item,
+                        now = now,
                         modifier = Modifier.padding(horizontal = 20.dp),
                         onClick = { onEvent(NotificationsEvent.NotificationClicked(item.id)) },
                     )
@@ -229,6 +277,7 @@ private fun FilterChip(
 @Composable
 private fun NotificationRow(
     item: NotificationUi,
+    now: Long,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -242,7 +291,7 @@ private fun NotificationRow(
         horizontalArrangement = Arrangement.spacedBy(13.dp),
         verticalAlignment = Alignment.Top
     ) {
-        OrganicAvatar(name = item.title, size = 40.dp, fontSize = 15.sp)
+        CategoryIcon(item.category)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(
                 text = item.title,
@@ -266,7 +315,9 @@ private fun NotificationRow(
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                text = stringResource(Res.string.notif_time_ago, item.time),
+                text = shortAge(item.createdAtMillis, now)
+                    ?.let { stringResource(Res.string.notif_time_ago, it) }
+                    ?: stringResource(Res.string.notif_just_now),
                 fontFamily = organicBodyFontFamily(),
                 fontSize = 11.sp,
                 color = OrganicColors.neutral600
@@ -275,6 +326,24 @@ private fun NotificationRow(
                 Box(modifier = Modifier.size(9.dp).clip(CircleShape).background(OrganicColors.accent))
             }
         }
+    }
+}
+
+/** The design's per-type disc: who it is about, or what part of the app. */
+@Composable
+private fun CategoryIcon(category: NotificationCategory) {
+    val (icon, background, tint) = when (category) {
+        NotificationCategory.Friends -> Triple(OrganicIcons.UserPlus, OrganicColors.accent2_100, OrganicColors.accent2_700)
+        NotificationCategory.Chat -> Triple(OrganicIcons.Chat, OrganicColors.accent2_100, OrganicColors.accent2_700)
+        NotificationCategory.Goals -> Triple(OrganicIcons.Flame, OrganicColors.accent100, OrganicColors.accent700)
+        NotificationCategory.Store -> Triple(OrganicIcons.Store, OrganicColors.neutral200, OrganicColors.neutral800)
+        NotificationCategory.Other -> Triple(OrganicIcons.Bell, OrganicColors.neutral200, OrganicColors.neutral800)
+    }
+    Box(
+        modifier = Modifier.size(40.dp).clip(CircleShape).background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
     }
 }
 

@@ -19,8 +19,8 @@ private object Keys {
 }
 
 /**
- * Every key written on an account's behalf, by prefix: profile counters, the payment, social and
- * notification stubs, the code-send stamps, the reader's places and settings, library sync state, and recent searches.
+ * Every key written on an account's behalf, by prefix: profile counters, the payment stub, what
+ * the old social and notification stubs left behind, the code-send stamps, the reader's places and settings, library sync state, and recent searches.
  * Erasing an account removes these and nothing more — on iOS the store is shared with the system,
  * so clearing it wholesale would take keys that were never the app's. A new per-account key needs one of these prefixes, or a new entry here.
  */
@@ -28,6 +28,9 @@ private val USER_DATA_PREFIXES = listOf(
     "profile_",
     "selected_payment_method",
     "purchase_status_",
+    // Written by the social and notification stubs before they read from dz-server. Nothing writes
+    // them now (friends, chats and notifications live on the server and are not kept here), but an
+    // install upgraded from then may still hold some, and they are that account's.
     "invited_",
     "unread_",
     "notif_read_",

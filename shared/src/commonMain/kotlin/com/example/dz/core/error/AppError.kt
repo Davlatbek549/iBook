@@ -26,6 +26,20 @@ sealed interface AppError {
      */
     data class Profile(val reason: ProfileReason) : AppError
 
+    /**
+     * dz-server refused a friend request for a reason the screen shows as a state of that one
+     * person, not as a failure: already asked, or already friends.
+     */
+    data class FriendRequest(val reason: FriendRequestReason) : AppError
+
+    /** The server's `FriendErrorCode`, by name. */
+    enum class FriendRequestReason {
+        AlreadyPending,
+        AlreadyFriends,
+        SelfRequest,
+        InvalidTarget,
+    }
+
     enum class ProfileReason {
         UsernameTaken,
         DateOfBirthLocked,

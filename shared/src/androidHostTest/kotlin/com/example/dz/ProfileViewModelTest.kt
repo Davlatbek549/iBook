@@ -4,7 +4,6 @@ import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.data.remote.api.KtorAuthApi
 import com.example.dz.data.repository.RemoteAuthRepository
-import com.example.dz.data.repository.SocialRepositoryImpl
 import com.example.dz.data.repository.UserRepositoryImpl
 import com.example.dz.domain.model.EditableProfile
 import com.example.dz.domain.model.ProfileImage
@@ -94,7 +93,7 @@ class ProfileViewModelTest {
         return ProfileViewModel(
             GetProfileUseCase(users),
             GetReadingGoalUseCase(NoGoals, users),
-            GetFriendsUseCase(SocialRepositoryImpl(local)),
+            GetFriendsUseCase(FakeSocialRepository()),
             LogoutUseCase(auth),
             GetEditableProfileUseCase(server),
         )

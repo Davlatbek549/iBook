@@ -1079,7 +1079,7 @@ fun DZNavGraph() {
                     notificationsViewModel.effects.collect { effect ->
                         when (effect) {
                             NotificationsEffect.NavigateBack -> navController.popBackStack()
-                            is NotificationsEffect.NavigateToChat -> navigateBottomTab(Routes.FRIEND_LIST)
+                            NotificationsEffect.NavigateToFriends -> navigateBottomTab(Routes.FRIEND_LIST)
                         }
                     }
                 }
@@ -1195,6 +1195,19 @@ fun DZNavGraph() {
                     chatViewModel.effects.collect { effect ->
                         when (effect) {
                             ChatEffect.NavigateBack -> navController.popBackStack()
+                            // Chat is opened from that friend's detail, so going "to" it is going
+                            // back — otherwise Header → Detail → Message → Header stacks copies.
+                            is ChatEffect.NavigateToFriendDetail -> {
+                                val previous = navController.previousBackStackEntry
+                                val detailKey = routeKey(effect.friendId)
+                                if (previous?.destination?.route == Routes.FRIEND_DETAIL &&
+                                    previous.stringArgument("friendId", "") == detailKey
+                                ) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.navigate(Routes.friendDetail(detailKey))
+                                }
+                            }
                         }
                     }
                 }
@@ -1225,18 +1238,19 @@ fun DZNavGraph() {
 
             composable(Routes.NO_FRIENDS) {
                 val noFriendsViewModel = koinViewModel<NoFriendsViewModel>()
+                val noFriendsState by noFriendsViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(noFriendsViewModel) {
                     noFriendsViewModel.effects.collect { effect ->
                         when (effect) {
                             NoFriendsEffect.NavigateBack -> navController.popBackStack()
-                            NoFriendsEffect.NavigateToFriends -> navController.navigate(Routes.FRIEND_LIST)
                             NoFriendsEffect.NavigateToInvite -> navController.navigate(Routes.INVITE_FRIENDS)
                         }
                     }
                 }
 
                 NoFriendsScreen(
+                    uiState = noFriendsState,
                     onEvent = noFriendsViewModel::onEvent
                 )
             }
