@@ -10,6 +10,21 @@ import com.example.dz.domain.model.Book
  */
 enum class BookOwnership { NOT_OWNED, NOT_STARTED, IN_PROGRESS, FINISHED }
 
+/** Why this reader may open the book, as far as payment goes. The store decides what is on sale. */
+enum class BookAccess {
+    /** The store does not sell it: free to read. */
+    FREE,
+
+    /** On sale, and this reader has neither bought it nor got Premium. */
+    FOR_SALE,
+
+    /** Bought to keep. */
+    BOUGHT,
+
+    /** On sale, but Premium opens it. */
+    PREMIUM,
+}
+
 data class PrePurchaseUiState(
     val bookId: String = "",
     val title: String = "",
@@ -32,6 +47,7 @@ data class PrePurchaseUiState(
     val coverUrl: String? = null,
     val relatedBooks: List<PrePurchaseRelatedBookUi> = emptyList(),
     val ownership: BookOwnership = BookOwnership.NOT_OWNED,
+    val access: BookAccess = BookAccess.FREE,
     val progressPercent: Int = 0,
     val isDownloaded: Boolean = false,
     val isDownloading: Boolean = false,

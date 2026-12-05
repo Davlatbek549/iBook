@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.dz.core.result.AppResult
 import com.example.dz.domain.model.Book
 import com.example.dz.domain.repository.DownloadRepository
+import com.example.dz.domain.repository.MembershipRepository
+import com.example.dz.domain.repository.PurchaseRepository
 import com.example.dz.domain.usecase.book.GetBookDetailsUseCase
 import com.example.dz.domain.usecase.book.DownloadBookUseCase
 import com.example.dz.domain.usecase.book.GetBooksByCategoryUseCase
@@ -25,7 +27,9 @@ class PrePurchaseViewModel(
     private val downloadRepository: DownloadRepository,
     private val getLibraryBooks: GetLibraryBooksUseCase,
     private val downloadBook: DownloadBookUseCase,
-    private val addToLibrary: AddToLibraryUseCase
+    private val addToLibrary: AddToLibraryUseCase,
+    private val purchases: PurchaseRepository,
+    private val membership: MembershipRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(PrePurchaseUiState(bookId = bookId, isLoading = true))
     val uiState = _uiState.asStateFlow()
@@ -46,6 +50,7 @@ class PrePurchaseViewModel(
      * reader is in it. Both change elsewhere — in the reader — and this screen outlives that trip.
      */
     fun refreshDownloadState() {
+        refreshAccess()
         viewModelScope.launch {
             val downloaded = downloadRepository.isDownloaded(bookId)
             val shelved = (getLibraryBooks() as? AppResult.Success)?.data?.firstOrNull { it.book.id == bookId }
@@ -63,6 +68,31 @@ class PrePurchaseViewModel(
             }
         }
     }
+
+    /**
+     * Whether the book has to be bought. Rechecked on every return to the page: the reader may
+     * have just bought it, or Premium, on the way back here.
+     */
+    private fun refreshAccess() {
+        viewModelScope.launch {
+            val sale = (purchases.bookSale(bookId) as? AppResult.Success)?.data ?: return@launch
+            val premium = sale.price != null && !sale.owned &&
+                (membership.current() as? AppResult.Success)?.data != null
+            val access = when {
+                sale.owned -> BookAccess.BOUGHT
+                sale.price == null -> BookAccess.FREE
+                premium -> BookAccess.PREMIUM
+                else -> BookAccess.FOR_SALE
+            }
+            _uiState.update { it.withAccess(access, sale.price) }
+        }
+    }
+
+    private fun PrePurchaseUiState.withAccess(access: BookAccess, salePrice: String?) = copy(
+        access = access,
+        isFree = access != BookAccess.FOR_SALE,
+        price = salePrice ?: price,
+    )
 
     private fun download() {
         if (_uiState.value.isDownloaded || _uiState.value.isDownloading) return
@@ -149,7 +179,7 @@ class PrePurchaseViewModel(
                 isDownloaded = it.isDownloaded,
                 ownership = it.ownership,
                 progressPercent = it.progressPercent
-            )
+            ).withAccess(it.access, it.price.takeIf { _ -> it.access != BookAccess.FREE })
         }
     }
 

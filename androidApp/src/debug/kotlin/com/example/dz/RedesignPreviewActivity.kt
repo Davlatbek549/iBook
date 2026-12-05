@@ -9,12 +9,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.example.dz.designsystem.theme.DZTheme
 import com.example.dz.presentation.book.author_detail.*
-import com.example.dz.presentation.payment.payment_methods.*
 import com.example.dz.presentation.payment.purchase_details.*
-import com.example.dz.presentation.payment.purchase_confirmation.*
 import com.example.dz.presentation.payment.payment_success.*
 import com.example.dz.presentation.payment.payment_failed.*
 import com.example.dz.presentation.payment.purchase_receipt.*
+import com.example.dz.presentation.premium_membership.PremiumMembershipScreen
+import com.example.dz.presentation.premium_membership.premiumPreviewState
+import com.example.dz.domain.billing.StoreFailure
+import com.example.dz.domain.billing.StoreName
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,7 +37,10 @@ import com.example.dz.presentation.browse.BrowseViewModel
 import com.example.dz.presentation.search.SearchViewModel
 import org.koin.java.KoinJavaComponent.getKoin
 
-/** Debug-only visual fixtures. Launch with --es screen author|methods|details|confirm|success|failed|receipt|edit-profile|browse. */
+/**
+ * Debug-only visual fixtures. Launch with --es screen author|details|details-owned|details-off-sale|success|failed|
+ * receipt|premium|premium-no-trial|premium-off-sale|membership|membership-trial|edit-profile|browse.
+ */
 class RedesignPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,18 +54,17 @@ class RedesignPreviewActivity : ComponentActivity() {
                         "author" -> AuthorsDetailsScreen(AuthorDetailViewModel("preview").uiState.value)
                         "author-empty" -> AuthorsDetailsScreen(AuthorDetailUiState(name = "Jacqueline Woodson", tagline = "Novelist · National Book Award winner",
                             booksCount = "34", readersCount = "212k", averageRating = "4.5", about = "Jacqueline Woodson writes spare, luminous novels about family, memory and belonging. Her work moves between generations with a poet’s ear for what’s left unsaid."))
-                        "methods" -> PaymentMethodsScreen(PaymentMethodsUiState(methods = listOf(
-                            PaymentMethodItem("visa", PaymentBrand.Visa, "•••• 4417", "Amelia Hart · exp 04/29"),
-                            PaymentMethodItem("mc", PaymentBrand.Mastercard, "•••• 8802", "Amelia Hart · exp 11/27"),
-                            PaymentMethodItem("pp", PaymentBrand.Paypal, "PayPal", "amelia@hart.co")), selectedId = "visa"))
-                        "empty" -> PaymentMethodsScreen()
-                        "loading" -> PaymentMethodsScreen(PaymentMethodsUiState(isLoading = true))
-                        "error" -> PaymentMethodsScreen(PaymentMethodsUiState(errorMessage = "Unable to load payment methods. Please try again later."))
-                        "details" -> PurchaseDetailsScreen(PurchaseDetailsUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", bookPrice = "$6.40", coinsDiscount = "−$1.40", tax = "$1.00", total = "$6.00"))
-                        "confirm" -> PurchaseConfirmationScreen(PurchaseConfirmationUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", bookPrice = "$6.40", discount = "−$1.40", tax = "$1.00", total = "$6.00"))
-                        "success" -> PurchaseSuccessScreen(PaymentSuccessUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", total = "$6.00"))
-                        "failed" -> PurchaseFailedScreen()
-                        "receipt" -> PurchaseReceiptScreen(PurchaseReceiptUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", orderId = "DZ-40912-BST", dateLabel = "15 Aug 2026 · 9:38", paymentLabel = "VISA •••• 4417", paymentEmail = "amelia@hart.co", bookPrice = "$6.40", coinsDiscount = "−$1.40", tax = "$1.00", totalCharged = "$6.00", isPaid = true))
+                        "details" -> PurchaseDetailsScreen(PurchaseDetailsUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", price = "$4.99", store = StoreName.GooglePlay))
+                        "details-owned" -> PurchaseDetailsScreen(PurchaseDetailsUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang", store = StoreName.GooglePlay, owned = true))
+                        "details-off-sale" -> PurchaseDetailsScreen(PurchaseDetailsUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang"))
+                        "success" -> PurchaseSuccessScreen(PaymentSuccessUiState(orderId = "GPA.3301-4417", bookId = "preview", title = "Bestiary", author = "K-Ming Chang", price = "$4.99", store = StoreName.GooglePlay, isLoading = false))
+                        "failed" -> PurchaseFailedScreen(PaymentFailedUiState(StoreFailure.PaymentDeclined, StoreName.GooglePlay))
+                        "receipt" -> PurchaseReceiptScreen(PurchaseReceiptUiState(orderId = "GPA.3301-4417-9921", bookId = "preview", title = "Bestiary", author = "K-Ming Chang", price = "$4.99", dateLabel = "15 Aug 2026", store = StoreName.GooglePlay))
+                        "premium" -> PremiumMembershipScreen(premiumPreviewState())
+                        "premium-no-trial" -> PremiumMembershipScreen(premiumPreviewState(trial = false))
+                        "premium-off-sale" -> PremiumMembershipScreen(premiumPreviewState(onSale = false))
+                        "membership" -> PremiumMembershipScreen(premiumPreviewState(member = true, trial = false))
+                        "membership-trial" -> PremiumMembershipScreen(premiumPreviewState(member = true, trial = true))
                         "edit-profile" -> {
                             val vm = remember {
                                 val profiles = InMemoryProfiles()

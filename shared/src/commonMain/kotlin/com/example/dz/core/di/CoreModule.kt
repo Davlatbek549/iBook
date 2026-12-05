@@ -50,8 +50,16 @@ import com.example.dz.data.repository.LocalReadingPositionRepository
 import com.example.dz.data.repository.LocalReviewRepository
 import com.example.dz.data.repository.LocalLibraryRepository
 import com.example.dz.data.repository.MembershipRepositoryImpl
+import com.example.dz.data.repository.PurchaseRepositoryImpl
+import com.example.dz.data.billing.FakeStoreBilling
+import com.example.dz.data.billing.FakeWallet
+import com.example.dz.data.billing.PurchaseLedger
+import com.example.dz.data.billing.UnavailableStoreBilling
+import com.example.dz.domain.billing.StoreBilling
+import com.example.dz.domain.billing.StoreFailure
+import com.example.dz.domain.repository.PurchaseRepository
+import com.example.dz.presentation.payment.purchase_history.PurchaseHistoryViewModel
 import com.example.dz.data.repository.RemoteNotificationRepository
-import com.example.dz.data.repository.PaymentRepositoryImpl
 import com.example.dz.data.repository.RemoteAuthRepository
 import com.example.dz.data.repository.RemoteBookRepository
 import com.example.dz.data.repository.RemoteSocialRepository
@@ -70,7 +78,6 @@ import com.example.dz.domain.repository.ReviewRepository
 import com.example.dz.domain.repository.LibraryRepository
 import com.example.dz.domain.repository.MembershipRepository
 import com.example.dz.domain.repository.NotificationRepository
-import com.example.dz.domain.repository.PaymentRepository
 import com.example.dz.domain.repository.SocialRepository
 import com.example.dz.domain.repository.UserRepository
 import com.example.dz.domain.usecase.account.DeleteAccountUseCase
@@ -107,13 +114,8 @@ import com.example.dz.domain.usecase.library.AddToLibraryUseCase
 import com.example.dz.domain.usecase.library.GetContinueReadingUseCase
 import com.example.dz.domain.usecase.library.GetLibraryBooksUseCase
 import com.example.dz.domain.usecase.library.UpdateReadingProgressUseCase
-import com.example.dz.domain.usecase.membership.GetCurrentMembershipUseCase
-import com.example.dz.domain.usecase.membership.GetMembershipPlansUseCase
 import com.example.dz.domain.usecase.notification.GetNotificationsUseCase
 import com.example.dz.domain.usecase.notification.MarkNotificationAsReadUseCase
-import com.example.dz.domain.usecase.payment.GetPaymentMethodsUseCase
-import com.example.dz.domain.usecase.payment.GetPurchaseDetailsUseCase
-import com.example.dz.domain.usecase.payment.PurchaseBookUseCase
 import com.example.dz.domain.usecase.review.DeleteMyReviewUseCase
 import com.example.dz.domain.usecase.review.GetMyReviewUseCase
 import com.example.dz.domain.usecase.review.SaveMyReviewUseCase
@@ -147,9 +149,7 @@ import com.example.dz.presentation.notifications.NotificationsViewModel
 import com.example.dz.presentation.onboarding.OnboardingViewModel
 import com.example.dz.presentation.splash.SplashViewModel
 import com.example.dz.presentation.payment.payment_failed.PaymentFailedViewModel
-import com.example.dz.presentation.payment.payment_methods.PaymentMethodsViewModel
 import com.example.dz.presentation.payment.payment_success.PaymentSuccessViewModel
-import com.example.dz.presentation.payment.purchase_confirmation.PurchaseConfirmationViewModel
 import com.example.dz.presentation.payment.purchase_details.PurchaseDetailsViewModel
 import com.example.dz.presentation.payment.purchase_receipt.PurchaseReceiptViewModel
 import com.example.dz.presentation.premium_membership.PremiumMembershipViewModel
@@ -172,12 +172,22 @@ import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 import com.example.dz.presentation.profile.profile_edit.EditProfileViewModel
 
-fun startKoinIfNeeded() {
+fun startKoinIfNeeded(useFakeStore: Boolean) {
     if (KoinPlatform.getKoinOrNull() == null) {
         startKoin {
-            modules(coreModule, platformModule)
+            modules(coreModule, platformModule, billingModule(useFakeStore))
         }
     }
+}
+
+/**
+ * Who takes payments. Debug builds get the fake store, which asks on screen how each payment ends;
+ * release builds sell nothing until Apple In-App Purchase and Google Play Billing are connected.
+ */
+fun billingModule(useFakeStore: Boolean) = module {
+    single<StoreBilling> { if (useFakeStore) FakeStoreBilling() else UnavailableStoreBilling }
+    // The test store's saved cards. Never registered in a release build, which collects no card.
+    if (useFakeStore) single { FakeWallet(get()) }
 }
 
 /** Qualifier for the authenticated app-API client, distinct from the public book client. */
@@ -227,8 +237,10 @@ val coreModule = module {
     single<ChatRepository> { RemoteChatRepository(get(), get()) }
     single<NotificationApi> { KtorNotificationApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
     single<NotificationRepository> { RemoteNotificationRepository(get()) }
-    single<MembershipRepository> { MembershipRepositoryImpl() }
-    single<PaymentRepository> { PaymentRepositoryImpl(get(), get()) }
+    // Payments: the store (see billingModule) takes them; the ledger keeps what was bought.
+    single { PurchaseLedger(get()) }
+    single<MembershipRepository> { MembershipRepositoryImpl(get(), get()) }
+    single<PurchaseRepository> { PurchaseRepositoryImpl(get(), get(), get()) }
 
     // ── Person A — Book content (remote Gutendex/OpenLibrary) ───────────────
     single<HttpClient> { createRemoteHttpClient() }
@@ -264,7 +276,7 @@ val coreModule = module {
     factory { DeleteAccountUseCase(get(), get()) }
     factory { DiscardSignUpUseCase(get()) }
     factory { GetCurrentUserUseCase(get()) }
-    factory { GetProfileUseCase(get()) }
+    factory { GetProfileUseCase(get(), get()) }
     factory { UpdateProfileUseCase(get()) }
 
     factory { SearchBooksUseCase(get()) }
@@ -310,12 +322,7 @@ val coreModule = module {
     factory { GetNotificationsUseCase(get()) }
     factory { MarkNotificationAsReadUseCase(get()) }
 
-    factory { GetMembershipPlansUseCase(get()) }
-    factory { GetCurrentMembershipUseCase(get()) }
 
-    factory { GetPaymentMethodsUseCase(get()) }
-    factory { PurchaseBookUseCase(get()) }
-    factory { GetPurchaseDetailsUseCase(get()) }
 
     // Presentation MVI stores
     factory { (email: String, passwordJustReset: Boolean, sessionEnded: Boolean) ->
@@ -332,7 +339,7 @@ val coreModule = module {
     factory { SearchViewModel(get(), get(), get(), get()) }
     factory { BrowseViewModel(get(), get()) }
     factory { (authorId: String) -> AuthorDetailViewModel(authorId) }
-    factory { (bookId: String) -> PrePurchaseViewModel(bookId, get(), get(), get(), get(), get(), get()) }
+    factory { (bookId: String) -> PrePurchaseViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { (bookId: String) -> BookReviewViewModel(bookId, get(), get(), get(), get(), get()) }
     factory { (categoryId: String) -> CategoryDetailViewModel(categoryId, get(), get()) }
 
@@ -342,20 +349,18 @@ val coreModule = module {
 
     factory { GoalViewModel(get(), get()) }
 
-    factory { PremiumMembershipViewModel(get(), get(), get()) }
+    factory { PremiumMembershipViewModel(get(), get()) }
 
     factory { NotificationsViewModel(get(), get()) }
 
     factory { SplashViewModel(get(), get()) }
     factory { OnboardingViewModel(get()) }
 
-    factory { (bookId: String) -> PurchaseDetailsViewModel(bookId, get(), get()) }
-    factory { (bookId: String) -> PurchaseReceiptViewModel(bookId, get()) }
-    factory { PaymentMethodsViewModel(get()) }
-    single { com.example.dz.presentation.payment.common.CheckoutSession(get()) }
-    factory { PurchaseConfirmationViewModel(get()) }
-    factory { PaymentSuccessViewModel(get()) }
-    factory { PaymentFailedViewModel() }
+    factory { (bookId: String) -> PurchaseDetailsViewModel(bookId, get()) }
+    factory { (orderId: String) -> PurchaseReceiptViewModel(orderId, get()) }
+    factory { PurchaseHistoryViewModel(get()) }
+    factory { (orderId: String) -> PaymentSuccessViewModel(orderId, get()) }
+    factory { (reason: StoreFailure) -> PaymentFailedViewModel(reason, get<PurchaseRepository>().store) }
 
     factory { ProfileViewModel(get(), get(), get(), get(), get()) }
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }

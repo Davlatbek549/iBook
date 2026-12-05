@@ -88,22 +88,21 @@ import com.example.dz.presentation.onboarding.OnboardingViewModel
 import com.example.dz.presentation.payment.payment_failed.PaymentFailedEffect
 import com.example.dz.presentation.payment.payment_failed.PaymentFailedViewModel
 import com.example.dz.presentation.payment.payment_failed.PurchaseFailedScreen
-import com.example.dz.presentation.payment.payment_methods.PaymentMethodsEffect
-import com.example.dz.presentation.payment.payment_methods.PaymentMethodsScreen
-import com.example.dz.presentation.payment.payment_methods.PaymentMethodsViewModel
 import com.example.dz.presentation.payment.payment_success.PaymentSuccessEffect
 import com.example.dz.presentation.payment.payment_success.PaymentSuccessViewModel
 import com.example.dz.presentation.payment.payment_success.PurchaseSuccessScreen
 import com.example.dz.presentation.premium_membership.PremiumMembershipEffect
+import com.example.dz.presentation.premium_membership.PremiumMembershipEvent
+import com.example.dz.presentation.payment.purchase_history.PurchaseHistoryEffect
+import com.example.dz.presentation.payment.purchase_history.PurchaseHistoryScreen
+import com.example.dz.presentation.payment.purchase_history.PurchaseHistoryViewModel
+import com.example.dz.domain.billing.StoreFailure
 import com.example.dz.presentation.premium_membership.PremiumMembershipScreen
 import com.example.dz.presentation.premium_membership.PremiumMembershipViewModel
 import com.example.dz.presentation.profile.ProfileEffect
 import com.example.dz.presentation.profile.ProfileEvent
 import com.example.dz.presentation.profile.ProfileScreen
 import com.example.dz.presentation.profile.ProfileViewModel
-import com.example.dz.presentation.payment.purchase_confirmation.PurchaseConfirmationEffect
-import com.example.dz.presentation.payment.purchase_confirmation.PurchaseConfirmationScreen
-import com.example.dz.presentation.payment.purchase_confirmation.PurchaseConfirmationViewModel
 import com.example.dz.presentation.payment.purchase_details.PurchaseDetailsEffect
 import com.example.dz.presentation.payment.purchase_details.PurchaseDetailsScreen
 import com.example.dz.presentation.payment.purchase_details.PurchaseDetailsViewModel
@@ -188,8 +187,7 @@ fun DZNavGraph() {
         Routes.READING,
         Routes.PURCHASE_DETAILS,
         Routes.PURCHASE_RECEIPT,
-        Routes.PURCHASE_CONFIRMATION,
-        Routes.PAYMENT_METHODS,
+        Routes.PURCHASE_HISTORY,
         Routes.PAYMENT_SUCCESS,
         Routes.PAYMENT_FAILED
     )
@@ -711,8 +709,13 @@ fun DZNavGraph() {
                     purchaseDetailsViewModel.effects.collect { effect ->
                         when (effect) {
                             PurchaseDetailsEffect.NavigateBack -> navController.popBackStack()
-                            PurchaseDetailsEffect.NavigateToPaymentMethods -> navController.navigate(Routes.PAYMENT_METHODS)
-                            PurchaseDetailsEffect.NavigateToConfirmation -> navController.navigate(Routes.PURCHASE_CONFIRMATION)
+                            // The book page behind is out of date once the book is owned.
+                            is PurchaseDetailsEffect.NavigateToSuccess -> navController.navigate(Routes.paymentSuccess(effect.orderId)) {
+                                popUpTo(Routes.PRE_PURCHASE) { inclusive = true }
+                            }
+                            is PurchaseDetailsEffect.NavigateToFailure -> navController.navigate(Routes.paymentFailed(effect.reason))
+                            is PurchaseDetailsEffect.NavigateToReading -> navController.navigate(Routes.reading(effect.bookId))
+                            PurchaseDetailsEffect.NavigateToPremium -> navController.navigate(Routes.PREMIUM_MEMBERSHIP)
                         }
                     }
                 }
@@ -724,8 +727,8 @@ fun DZNavGraph() {
             }
 
             composable(Routes.PURCHASE_RECEIPT) { backStackEntry ->
-                val bookId = backStackEntry.stringArgument("bookId", "book")
-                val purchaseReceiptViewModel = koinPurchaseReceiptViewModel(bookId)
+                val orderId = backStackEntry.stringArgument("orderId", "")
+                val purchaseReceiptViewModel = koinPurchaseReceiptViewModel(orderId)
                 val uiState by purchaseReceiptViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(purchaseReceiptViewModel) {
@@ -743,49 +746,28 @@ fun DZNavGraph() {
                 )
             }
 
-            composable(Routes.PAYMENT_METHODS) {
-                val paymentMethodsViewModel = koinViewModel<PaymentMethodsViewModel>()
-                val uiState by paymentMethodsViewModel.uiState.collectAsStateWithLifecycle()
+            composable(Routes.PURCHASE_HISTORY) {
+                val purchaseHistoryViewModel = koinViewModel<PurchaseHistoryViewModel>()
+                val uiState by purchaseHistoryViewModel.uiState.collectAsStateWithLifecycle()
 
-                LaunchedEffect(paymentMethodsViewModel) {
-                    paymentMethodsViewModel.effects.collect { effect ->
+                LaunchedEffect(purchaseHistoryViewModel) {
+                    purchaseHistoryViewModel.effects.collect { effect ->
                         when (effect) {
-                            PaymentMethodsEffect.NavigateBack -> navController.popBackStack()
-                            PaymentMethodsEffect.NavigateToFailure -> navController.navigate(Routes.PAYMENT_FAILED)
-                            PaymentMethodsEffect.NavigateToSuccess -> navController.navigate(Routes.PAYMENT_SUCCESS) {
-                                popUpTo(Routes.PRE_PURCHASE) { inclusive = true }
-                            }
+                            PurchaseHistoryEffect.NavigateBack -> navController.popBackStack()
+                            is PurchaseHistoryEffect.NavigateToReceipt -> navController.navigate(Routes.purchaseReceipt(effect.orderId))
                         }
                     }
                 }
 
-                PaymentMethodsScreen(
+                PurchaseHistoryScreen(
                     uiState = uiState,
-                    onEvent = paymentMethodsViewModel::onEvent
+                    onEvent = purchaseHistoryViewModel::onEvent
                 )
             }
 
-            composable(Routes.PURCHASE_CONFIRMATION) {
-                val purchaseConfirmationViewModel = koinViewModel<PurchaseConfirmationViewModel>()
-                val uiState by purchaseConfirmationViewModel.uiState.collectAsStateWithLifecycle()
-
-                LaunchedEffect(purchaseConfirmationViewModel) {
-                    purchaseConfirmationViewModel.effects.collect { effect ->
-                        when (effect) {
-                            PurchaseConfirmationEffect.NavigateToPaymentMethods -> navController.navigate(Routes.PAYMENT_METHODS)
-                            PurchaseConfirmationEffect.NavigateBack -> navController.popBackStack()
-                        }
-                    }
-                }
-
-                PurchaseConfirmationScreen(
-                    uiState = uiState,
-                    onEvent = purchaseConfirmationViewModel::onEvent
-                )
-            }
-
-            composable(Routes.PAYMENT_SUCCESS) {
-                val paymentSuccessViewModel = koinViewModel<PaymentSuccessViewModel>()
+            composable(Routes.PAYMENT_SUCCESS) { backStackEntry ->
+                val orderId = backStackEntry.stringArgument("orderId", "")
+                val paymentSuccessViewModel = koinPaymentSuccessViewModel(orderId)
                 val uiState by paymentSuccessViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(paymentSuccessViewModel) {
@@ -794,7 +776,7 @@ fun DZNavGraph() {
                             PaymentSuccessEffect.NavigateToHome -> navController.navigate(Routes.HOME) {
                                 popUpTo(Routes.HOME) { inclusive = false }
                             }
-                            is PaymentSuccessEffect.NavigateToReceipt -> navController.navigate(Routes.purchaseReceipt(effect.bookId))
+                            is PaymentSuccessEffect.NavigateToReceipt -> navController.navigate(Routes.purchaseReceipt(effect.orderId))
                             is PaymentSuccessEffect.NavigateToReading -> navController.navigate(Routes.reading(effect.bookId)) {
                                 popUpTo(Routes.HOME) { inclusive = false }
                             }
@@ -808,20 +790,16 @@ fun DZNavGraph() {
                 )
             }
 
-            composable(Routes.PAYMENT_FAILED) {
-                val paymentFailedViewModel = koinViewModel<PaymentFailedViewModel>()
+            composable(Routes.PAYMENT_FAILED) { backStackEntry ->
+                val reason = backStackEntry.stringArgument("reason", "")
+                val paymentFailedViewModel = koinPaymentFailedViewModel(reason)
                 val uiState by paymentFailedViewModel.uiState.collectAsStateWithLifecycle()
 
                 LaunchedEffect(paymentFailedViewModel) {
                     paymentFailedViewModel.effects.collect { effect ->
                         when (effect) {
+                            // Back to the book's purchase screen, where Buy opens the store again.
                             PaymentFailedEffect.NavigateBack -> navController.popBackStack()
-                            // Change payment → back to the methods picker
-                            PaymentFailedEffect.NavigateToPaymentMethods ->
-                                navController.popBackStack(Routes.PAYMENT_METHODS, inclusive = false)
-                            // Retry → back to Review order
-                            PaymentFailedEffect.NavigateToPurchaseDetails ->
-                                navController.popBackStack(Routes.PURCHASE_DETAILS, inclusive = false)
                         }
                     }
                 }
@@ -1117,12 +1095,14 @@ fun DZNavGraph() {
                     premiumMembershipViewModel.effects.collect { effect ->
                         when (effect) {
                             PremiumMembershipEffect.NavigateBack -> navController.popBackStack()
-                            PremiumMembershipEffect.NavigateToPaymentMethods -> navController.navigate(Routes.PAYMENT_METHODS)
-                            PremiumMembershipEffect.NavigateToPaymentConfirmation -> navController.navigate(Routes.PURCHASE_CONFIRMATION)
-                            PremiumMembershipEffect.NavigateToBillingHistory -> navController.navigate(Routes.purchaseReceipt("history"))
-                            PremiumMembershipEffect.NavigateToSettings -> navController.navigate(Routes.SETTINGS)
+                            PremiumMembershipEffect.NavigateToBillingHistory -> navController.navigate(Routes.PURCHASE_HISTORY)
                         }
                     }
+                }
+
+                LifecycleResumeEffect(premiumMembershipViewModel) {
+                    premiumMembershipViewModel.onEvent(PremiumMembershipEvent.Resumed)
+                    onPauseOrDispose { }
                 }
 
                 PremiumMembershipScreen(
@@ -1411,10 +1391,28 @@ private fun koinPurchaseDetailsViewModel(bookId: String): PurchaseDetailsViewMod
 }
 
 @Composable
-private fun koinPurchaseReceiptViewModel(bookId: String): PurchaseReceiptViewModel {
+private fun koinPurchaseReceiptViewModel(orderId: String): PurchaseReceiptViewModel {
     val koin = remember { KoinPlatform.getKoin() }
-    return viewModel(key = "purchase-receipt-$bookId") {
-        koin.get<PurchaseReceiptViewModel> { parametersOf(bookId) }
+    return viewModel(key = "purchase-receipt-$orderId") {
+        koin.get<PurchaseReceiptViewModel> { parametersOf(orderId) }
+    }
+}
+
+@Composable
+private fun koinPaymentSuccessViewModel(orderId: String): PaymentSuccessViewModel {
+    val koin = remember { KoinPlatform.getKoin() }
+    return viewModel(key = "payment-success-$orderId") {
+        koin.get<PaymentSuccessViewModel> { parametersOf(orderId) }
+    }
+}
+
+/** An unknown reason in the route reads as "something went wrong", never a crash. */
+@Composable
+private fun koinPaymentFailedViewModel(reason: String): PaymentFailedViewModel {
+    val koin = remember { KoinPlatform.getKoin() }
+    val failure = StoreFailure.entries.firstOrNull { it.name == reason } ?: StoreFailure.Unknown
+    return viewModel(key = "payment-failed-${failure.name}") {
+        koin.get<PaymentFailedViewModel> { parametersOf(failure) }
     }
 }
 

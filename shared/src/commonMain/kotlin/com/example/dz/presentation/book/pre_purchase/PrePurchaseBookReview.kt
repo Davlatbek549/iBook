@@ -65,6 +65,8 @@ import dz.shared.generated.resources.book_more_like_this
 import dz.shared.generated.resources.book_pages
 import dz.shared.generated.resources.book_read_again
 import dz.shared.generated.resources.book_read_free
+import dz.shared.generated.resources.book_read_with_premium
+import dz.shared.generated.resources.book_buy_price
 import dz.shared.generated.resources.book_start_reading
 import dz.shared.generated.resources.nav_back
 import dz.shared.generated.resources.book_ratings_reviews
@@ -469,9 +471,11 @@ private fun PrimaryAction(
         uiState.ownership == BookOwnership.IN_PROGRESS -> stringResource(Res.string.book_continue_reading)
         uiState.ownership == BookOwnership.FINISHED -> stringResource(Res.string.book_read_again)
         uiState.ownership == BookOwnership.NOT_STARTED -> stringResource(Res.string.book_start_reading)
+        uiState.access == BookAccess.BOUGHT -> stringResource(Res.string.book_start_reading)
+        uiState.access == BookAccess.PREMIUM -> stringResource(Res.string.book_read_with_premium)
         uiState.isFree -> stringResource(Res.string.book_read_free)
-        // Only a book that must be paid for shows a price, and only if the source gave one.
-        else -> uiState.price ?: stringResource(Res.string.book_start_reading)
+        // Only a book that must be paid for shows a price, and only if the store gave one.
+        else -> uiState.price?.let { stringResource(Res.string.book_buy_price, it) } ?: stringResource(Res.string.book_start_reading)
     }
 
     Row(
