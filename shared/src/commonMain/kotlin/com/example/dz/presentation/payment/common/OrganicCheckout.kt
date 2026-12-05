@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -21,6 +20,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dz.designsystem.components.icons.InkIcons
@@ -37,6 +37,8 @@ internal fun CheckoutPage(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     error: String? = null,
+    /** Offered under [error], when there is something worth trying again. */
+    onRetry: (() -> Unit)? = null,
     footer: @Composable ColumnScope.() -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -56,7 +58,10 @@ internal fun CheckoutPage(
             ) {
                 when {
                     isLoading -> CheckoutLoading()
-                    error != null -> CheckoutNotice(error, isError = true)
+                    error != null -> {
+                        CheckoutNotice(error, isError = true)
+                        onRetry?.let { CheckoutAction(stringResource(Res.string.pf_try_again), it, secondary = true) }
+                    }
                     else -> content()
                 }
             }
@@ -155,36 +160,14 @@ internal fun CheckoutAmount(label: String, amount: String, total: Boolean = fals
     }
 }
 
+/** A quiet underlined action under the main button: "Or read it with Premium". */
 @Composable
-internal fun CheckoutBreakdown(title: String, price: String, discount: String, tax: String, total: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        CheckoutAmount(title, price)
-        CheckoutAmount(stringResource(Res.string.checkout_discount), discount)
-        CheckoutAmount(stringResource(Res.string.checkout_tax), tax)
-        Spacer(Modifier.height(2.dp))
-        CheckoutAmount(stringResource(Res.string.checkout_total), total, total = true)
-    }
-}
-
-@Composable
-internal fun CheckoutBrand(label: String, background: Color = OrganicColors.neutral900) {
-    Box(Modifier.size(40.dp, 27.dp).clip(RoundedCornerShape(6.dp)).background(background), contentAlignment = Alignment.Center) {
-        Text(label, fontFamily = organicBodyFontFamily(), fontWeight = FontWeight.Bold, fontSize = 10.sp, color = Color.White)
-    }
-}
-
-@Composable
-internal fun CheckoutMethod(label: String, onChange: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OrganicKicker(stringResource(Res.string.checkout_paying_with), OrganicColors.neutral600, fontSize = 12.sp)
-        OrganicCard(Modifier.fillMaxWidth(), onClick = onChange, contentPadding = PaddingValues(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Icon(InkIcons.Card, null, tint = OrganicColors.neutral800, modifier = Modifier.size(24.dp))
-                CheckoutText(label, Modifier.weight(1f), size = 15, bold = true, color = OrganicColors.text)
-                CheckoutText(stringResource(Res.string.checkout_change), size = 13, bold = true, color = OrganicColors.accent700)
-            }
-        }
-    }
+internal fun CheckoutLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text, modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 6.dp),
+        color = OrganicColors.neutral800, fontFamily = organicBodyFontFamily(), fontSize = 13.sp,
+        textAlign = TextAlign.Center, textDecoration = TextDecoration.Underline,
+    )
 }
 
 /** Result screens keep actions anchored; the central content scrolls on small/large-text devices. */

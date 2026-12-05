@@ -68,7 +68,7 @@ class ProfileViewModel(
                 val withIdentity = if (profile != null) it.withIdentity(profile) else it
                 withIdentity.copy(
                     booksOwned = profile?.booksRead ?: 0,
-                    membershipLabel = profile?.membershipPlan?.title ?: "Free plan",
+                    membershipLabel = profile.membershipLabel(),
                     // A stale streak or a quiet friends row is not worth an error banner over
                     // an otherwise-loaded profile — only the identity read failing is.
                     errorMessage = (profileResult as? AppResult.Error)?.error?.toPresentationMessage(),
@@ -102,7 +102,8 @@ class ProfileViewModel(
     private fun refreshIdentity() {
         viewModelScope.launch {
             val profile = (getProfile() as? AppResult.Success)?.data ?: return@launch
-            _uiState.update { it.withIdentity(profile) }
+            // The plan too: coming back from Membership is the moment it is most likely to change.
+            _uiState.update { it.withIdentity(profile).copy(membershipLabel = profile.membershipLabel()) }
         }
     }
 
@@ -153,3 +154,5 @@ class ProfileViewModel(
         }
     }
 }
+
+private fun UserProfile?.membershipLabel(): String = this?.membershipPlan?.title ?: "Free plan"

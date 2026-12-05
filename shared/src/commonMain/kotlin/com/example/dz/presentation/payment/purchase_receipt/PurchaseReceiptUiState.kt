@@ -1,39 +1,44 @@
 package com.example.dz.presentation.payment.purchase_receipt
 
-import com.example.dz.domain.model.Purchase
+import com.example.dz.domain.billing.StoreName
+import com.example.dz.domain.billing.StorePeriod
+import com.example.dz.domain.model.PurchaseRecord
+import com.example.dz.domain.model.PurchasedItem
+import com.example.dz.presentation.book.review.formatDate
 
+/** One purchase, as the store charged it. Tax and card details stay with the store's own receipt. */
 data class PurchaseReceiptUiState(
-    val bookId: String = "",
-    val coverUrl: String? = null,
-    val isPaid: Boolean = false,
+    val orderId: String = "",
+    /** Set for a book; null for a Premium plan. */
+    val bookId: String? = null,
     val title: String = "",
     val author: String = "",
-    val orderId: String = "",
+    val coverUrl: String? = null,
+    /** Set for a Premium plan: how often it bills. */
+    val premiumPeriod: StorePeriod? = null,
+    /** Set when this purchase began a free trial: nothing was charged that day. */
+    val freeTrial: StorePeriod? = null,
+    val price: String = "",
     val dateLabel: String = "",
-    val paymentLabel: String = "",
-    val paymentEmail: String = "",
-    val paymentTotal: String = "$0.00",
-    val bookPrice: String = "$0.00",
-    val coinsDiscount: String = "$0.00",
-    val tax: String = "$0.00",
-    val totalCharged: String = "$0.00",
+    val store: StoreName? = null,
+    /** The card that paid, when the store said; only the test store does. */
+    val paymentLabel: String? = null,
     val isLoading: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
 )
 
-fun Purchase.toPurchaseReceiptUiState(): PurchaseReceiptUiState =
-    PurchaseReceiptUiState(
-        bookId = book.id,
-        coverUrl = book.coverUrl,
-        orderId = id,
-        isPaid = status == com.example.dz.domain.model.PurchaseStatus.Success,
-        title = book.title,
-        author = book.authors.firstOrNull()?.name.orEmpty().ifBlank { "Unknown author" },
-        paymentLabel = paymentMethod?.title ?: "",
-        paymentEmail = paymentMethod?.subtitle ?: "",
-        paymentTotal = total,
-        bookPrice = bookPrice,
-        coinsDiscount = discount ?: "$0.00",
-        tax = tax ?: "$0.00",
-        totalCharged = total
+fun PurchaseRecord.toPurchaseReceiptUiState(): PurchaseReceiptUiState {
+    val base = PurchaseReceiptUiState(
+        orderId = orderId,
+        price = price,
+        dateLabel = formatDate(purchasedAtMillis),
+        store = store,
+        paymentLabel = paymentLabel,
     )
+    return when (val bought = item) {
+        is PurchasedItem.Book -> base.copy(
+            bookId = bought.bookId, title = bought.title, author = bought.author, coverUrl = bought.coverUrl,
+        )
+        is PurchasedItem.Premium -> base.copy(premiumPeriod = bought.billingPeriod, freeTrial = bought.freeTrial)
+    }
+}

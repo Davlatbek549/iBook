@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.dz.designsystem.components.organic.OrganicKicker
 import com.example.dz.designsystem.theme.*
+import com.example.dz.domain.billing.StoreName
 import com.example.dz.presentation.payment.common.*
 import dz.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -25,31 +26,49 @@ fun PurchaseReceiptScreen(
     CheckoutPage(stringResource(Res.string.checkout_receipt), { onEvent(PurchaseReceiptEvent.BackClicked) }, modifier,
         uiState.isLoading, uiState.errorMessage,
         footer = {
-            CheckoutAction(stringResource(Res.string.ps_start_reading), { onEvent(PurchaseReceiptEvent.ReadNowClicked) }, secondary = true, enabled = uiState.bookId.isNotBlank())
+            if (uiState.bookId != null) {
+                CheckoutAction(stringResource(Res.string.ps_start_reading), { onEvent(PurchaseReceiptEvent.ReadNowClicked) }, secondary = true)
+            }
         }) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(OrganicColors.neutral100)) {
             Column(Modifier.fillMaxWidth().background(OrganicColors.accent2_200).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OrganicKicker(stringResource(if (uiState.isPaid) Res.string.checkout_paid else Res.string.checkout_order_summary), OrganicColors.accent2_900)
-                Text(uiState.totalCharged, fontFamily = organicHeadingFontFamily(), fontSize = 30.sp, color = OrganicColors.accent2_900)
-                if (uiState.dateLabel.isNotBlank()) CheckoutText(uiState.dateLabel, size = 13, color = OrganicColors.accent2_900)
+                val trial = uiState.freeTrial
+                OrganicKicker(
+                    stringResource(if (trial != null) Res.string.checkout_free_trial else Res.string.checkout_paid),
+                    OrganicColors.accent2_900,
+                )
+                Text(
+                    if (trial != null) stringResource(Res.string.premium_trial_badge, periodLengthText(trial)) else uiState.price,
+                    fontFamily = organicHeadingFontFamily(), fontSize = 30.sp, color = OrganicColors.accent2_900,
+                )
+                CheckoutText(uiState.dateLabel, size = 13, color = OrganicColors.accent2_900)
             }
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                CheckoutBook(uiState.title, uiState.author, uiState.coverUrl, compact = true, trailing = uiState.bookPrice)
-                CheckoutAmount(stringResource(Res.string.checkout_discount), uiState.coinsDiscount)
-                CheckoutAmount(stringResource(Res.string.checkout_tax), uiState.tax)
-                CheckoutAmount(stringResource(Res.string.checkout_total), uiState.totalCharged, total = true)
+                val period = uiState.premiumPeriod
+                if (period != null) {
+                    CheckoutAmount(
+                        stringResource(Res.string.checkout_premium_item, planNameText(period)),
+                        if (uiState.freeTrial != null) {
+                            stringResource(Res.string.checkout_trial_then, uiState.price, billingPeriodText(period))
+                        } else {
+                            "${uiState.price} ${billingPeriodText(period)}"
+                        },
+                    )
+                } else {
+                    CheckoutBook(uiState.title, uiState.author, uiState.coverUrl, compact = true, trailing = uiState.price)
+                }
             }
         }
         CheckoutAmount(stringResource(Res.string.checkout_order), uiState.orderId)
-        if (uiState.paymentLabel.isNotBlank()) CheckoutAmount(stringResource(Res.string.checkout_method), uiState.paymentLabel)
-        if (uiState.paymentEmail.isNotBlank()) CheckoutAmount(stringResource(Res.string.checkout_billed_to), uiState.paymentEmail)
+        uiState.paymentLabel?.let { CheckoutAmount(stringResource(Res.string.checkout_method), it) }
+        CheckoutAmount(stringResource(Res.string.checkout_paid_via), storeText(uiState.store))
+        CheckoutText(stringResource(Res.string.checkout_refunds, storeText(uiState.store)), size = 13)
     }
 }
 
 @Preview(widthDp = 390, heightDp = 844)
 @Composable
 private fun ReceiptPreview() {
-    PurchaseReceiptScreen(PurchaseReceiptUiState(bookId = "preview", title = "Bestiary", author = "K-Ming Chang",
-        orderId = "DZ-40912-BST", dateLabel = "15 Aug 2026 · 9:38", paymentLabel = "VISA •••• 4417", paymentEmail = "amelia@hart.co",
-        bookPrice = "$6.40", coinsDiscount = "−$1.40", tax = "$1.00", totalCharged = "$6.00", isPaid = true))
+    PurchaseReceiptScreen(PurchaseReceiptUiState(orderId = "GPA.3301-4417-9921", bookId = "preview", title = "Bestiary",
+        author = "K-Ming Chang", price = "$4.99", dateLabel = "15 Aug 2026", store = StoreName.GooglePlay))
 }

@@ -2,14 +2,16 @@ package com.example.dz.presentation.payment.payment_failed
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.dz.domain.billing.StoreFailure
+import com.example.dz.domain.billing.StoreName
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class PaymentFailedViewModel : ViewModel() {
-    private val _uiState = MutableStateFlow(PaymentFailedUiState())
+class PaymentFailedViewModel(reason: StoreFailure, store: StoreName?) : ViewModel() {
+    private val _uiState = MutableStateFlow(PaymentFailedUiState(reason, store))
     val uiState = _uiState.asStateFlow()
 
     private val _effects = MutableSharedFlow<PaymentFailedEffect>()
@@ -17,16 +19,8 @@ class PaymentFailedViewModel : ViewModel() {
 
     fun onEvent(event: PaymentFailedEvent) {
         when (event) {
-            PaymentFailedEvent.CloseClicked -> emitEffect(PaymentFailedEffect.NavigateBack)
-            PaymentFailedEvent.TryAgainClicked -> emitEffect(PaymentFailedEffect.NavigateToPurchaseDetails)
-            PaymentFailedEvent.ChangeMethodClicked -> emitEffect(PaymentFailedEffect.NavigateToPaymentMethods)
-            PaymentFailedEvent.ContactSupportClicked -> Unit
-        }
-    }
-
-    private fun emitEffect(effect: PaymentFailedEffect) {
-        viewModelScope.launch {
-            _effects.emit(effect)
+            PaymentFailedEvent.CloseClicked,
+            PaymentFailedEvent.TryAgainClicked -> viewModelScope.launch { _effects.emit(PaymentFailedEffect.NavigateBack) }
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.example.dz
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
+import com.example.dz.core.di.billingModule
 import com.example.dz.core.di.coreModule
 import com.example.dz.core.di.platformModule
 import org.koin.android.ext.koin.androidContext
@@ -11,7 +13,9 @@ class IBookApplication : Application() {
         super.onCreate()
         startKoin {
             androidContext(this@IBookApplication)
-            modules(coreModule, platformModule)
+            // A debuggable build sells through the fake store; a release build sells nothing yet.
+            val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+            modules(coreModule, platformModule, billingModule(useFakeStore = debuggable))
         }
     }
 }

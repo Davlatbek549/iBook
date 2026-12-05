@@ -86,17 +86,46 @@ class ProfileViewModelTest {
         saveUserSession("u1", "Amelia Hart", "amelia@hart.co", "access", "refresh", true)
     }
 
-    private fun viewModel(local: FakeLocalDataSource, server: ServerProfile): ProfileViewModel {
+    private fun viewModel(
+        local: FakeLocalDataSource,
+        server: ServerProfile,
+        membership: com.example.dz.domain.repository.MembershipRepository? = null,
+    ): ProfileViewModel {
         val users = UserRepositoryImpl(local)
         // Never called: sign-out is not part of these tests.
         val auth = RemoteAuthRepository(KtorAuthApi(HttpClient(MockEngine { respondError(HttpStatusCode.InternalServerError) }), "https://example.com"), local)
         return ProfileViewModel(
-            GetProfileUseCase(users),
+            GetProfileUseCase(users, membership),
             GetReadingGoalUseCase(NoGoals, users),
             GetFriendsUseCase(FakeSocialRepository()),
             LogoutUseCase(auth),
             GetEditableProfileUseCase(server),
         )
+    }
+
+    @Test
+    fun `coming back from Membership shows the new plan`() = runTest(dispatcher) {
+        val local = signedIn()
+        val ledger = com.example.dz.data.billing.PurchaseLedger(local)
+        val membership = com.example.dz.data.repository.MembershipRepositoryImpl(
+            com.example.dz.data.billing.FakeStoreBilling(), ledger,
+        )
+        val vm = viewModel(local, ServerProfile(AppResult.Success(serverProfile)), membership)
+        advanceUntilIdle()
+        assertEquals("Free plan", vm.uiState.value.membershipLabel)
+
+        ledger.add(
+            com.example.dz.domain.model.PurchaseRecord(
+                "TEST-1", com.example.dz.domain.billing.DzProducts.PREMIUM_MONTHLY,
+                com.example.dz.domain.model.PurchasedItem.Premium(
+                    com.example.dz.domain.billing.StorePeriod(1, com.example.dz.domain.billing.StorePeriod.PeriodUnit.Month), null,
+                ),
+                "$7.99", com.example.dz.core.time.currentEpochMillis(), com.example.dz.domain.billing.StoreName.Fake,
+            )
+        )
+        vm.onEvent(ProfileEvent.Resumed)
+        advanceUntilIdle()
+        assertEquals("dz Premium", vm.uiState.value.membershipLabel)
     }
 
     @Test

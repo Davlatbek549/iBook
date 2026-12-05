@@ -186,6 +186,11 @@ fun OrganicField(
     trailing: (@Composable () -> Unit)? = null,
     /** From the pill's left edge to [leading] or the text. A chip sits closer than text does. */
     startPadding: Dp = 22.dp,
+    /**
+     * How the text is drawn, when it differs from what is stored: a card number kept as digits
+     * and shown in groups of four. Changing the stored text instead would move the cursor.
+     */
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     var focused by remember { mutableStateOf(false) }
     var revealed by remember { mutableStateOf(false) }
@@ -230,7 +235,7 @@ fun OrganicField(
             cursorBrush = SolidColor(OrganicColors.accent),
             visualTransformation =
                 if (isPassword && !revealed) PasswordVisualTransformation('•')
-                else VisualTransformation.None,
+                else visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             decorationBox = { innerTextField ->

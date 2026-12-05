@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import com.example.dz.data.billing.FakeStoreBilling
+import com.example.dz.domain.billing.StoreBilling
+import com.example.dz.presentation.payment.fake_checkout.FakeCheckoutHost
+import com.example.dz.data.billing.FakeWallet
 import androidx.compose.ui.Modifier
 import com.example.dz.designsystem.modifiers.hideKeyboardOnBackgroundTap
 import androidx.lifecycle.Lifecycle
@@ -45,6 +50,11 @@ fun App() {
         // A tap on empty space on any screen puts the keyboard away.
         Box(Modifier.fillMaxSize().hideKeyboardOnBackgroundTap()) {
             DZNavGraph()
+        }
+        // Debug builds: the test store's checkout, where Apple's and Google's payment sheet will be.
+        val billing = remember { KoinPlatform.getKoin().get<StoreBilling>() }
+        if (billing is FakeStoreBilling) {
+            FakeCheckoutHost(billing, remember { KoinPlatform.getKoin().get<FakeWallet>() })
         }
     }
 }

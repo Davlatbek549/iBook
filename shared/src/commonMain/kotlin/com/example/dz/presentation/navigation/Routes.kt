@@ -2,6 +2,7 @@ package com.example.dz.presentation.navigation
 
 import com.example.dz.presentation.auth.verification.VerificationPurpose
 import io.ktor.http.encodeURLParameter
+import com.example.dz.domain.billing.StoreFailure
 import io.ktor.http.encodeURLPathPart
 
 object Routes {
@@ -42,11 +43,10 @@ object Routes {
 
     // Purchase flow
     const val PURCHASE_DETAILS = "purchase_details/{bookId}"
-    const val PURCHASE_RECEIPT = "purchase_receipt/{bookId}"
-    const val PURCHASE_CONFIRMATION = "purchase_confirmation"
-    const val PAYMENT_METHODS = "payment_methods"
-    const val PAYMENT_SUCCESS = "payment_success"
-    const val PAYMENT_FAILED = "payment_failed"
+    const val PURCHASE_RECEIPT = "purchase_receipt/{orderId}"
+    const val PURCHASE_HISTORY = "purchase_history"
+    const val PAYMENT_SUCCESS = "payment_success/{orderId}"
+    const val PAYMENT_FAILED = "payment_failed/{reason}"
 
     // Discovery
     /** The handoff's Categories screen: moods and every genre as a tile. Every search icon opens it. */
@@ -117,7 +117,10 @@ object Routes {
     fun reading(bookId: String) = "reading/$bookId"
     fun bookReview(bookId: String) = "book_review/$bookId"
     fun purchaseDetails(bookId: String) = "purchase_details/$bookId"
-    fun purchaseReceipt(bookId: String) = "purchase_receipt/$bookId"
+    /** Store order numbers carry dots and dashes; the path keeps them intact. */
+    fun purchaseReceipt(orderId: String) = "purchase_receipt/${orderId.encodeURLPathPart()}"
+    fun paymentSuccess(orderId: String) = "payment_success/${orderId.encodeURLPathPart()}"
+    fun paymentFailed(reason: StoreFailure) = "payment_failed/${reason.name}"
     fun categoryDetail(categoryName: String) = "category_detail/$categoryName"
     fun authorDetail(authorId: String) = "author_detail/$authorId"
     fun collectionDetail(collectionId: String) = "collection_detail/$collectionId"

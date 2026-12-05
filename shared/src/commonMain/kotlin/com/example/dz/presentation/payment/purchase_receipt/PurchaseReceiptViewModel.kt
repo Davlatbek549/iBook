@@ -3,7 +3,7 @@ package com.example.dz.presentation.payment.purchase_receipt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.dz.core.result.AppResult
-import com.example.dz.domain.usecase.payment.GetPurchaseDetailsUseCase
+import com.example.dz.domain.repository.PurchaseRepository
 import com.example.dz.presentation.mvi.toPresentationMessage
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,39 +13,31 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class PurchaseReceiptViewModel(
-    private val bookId: String,
-    private val getPurchaseDetails: GetPurchaseDetailsUseCase
+    private val orderId: String,
+    private val purchases: PurchaseRepository,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(PurchaseReceiptUiState(bookId = bookId, isLoading = true))
+    private val _uiState = MutableStateFlow(PurchaseReceiptUiState(orderId = orderId, isLoading = true))
     val uiState = _uiState.asStateFlow()
 
     private val _effects = MutableSharedFlow<PurchaseReceiptEffect>()
     val effects = _effects.asSharedFlow()
 
     init {
-        load()
+        viewModelScope.launch {
+            when (val result = purchases.purchase(orderId)) {
+                is AppResult.Success -> _uiState.value = result.data.toPurchaseReceiptUiState()
+                is AppResult.Error -> _uiState.update {
+                    it.copy(isLoading = false, errorMessage = result.error.toPresentationMessage())
+                }
+            }
+        }
     }
 
     fun onEvent(event: PurchaseReceiptEvent) {
         when (event) {
             PurchaseReceiptEvent.BackClicked -> emitEffect(PurchaseReceiptEffect.NavigateBack)
-            PurchaseReceiptEvent.ReadNowClicked -> emitEffect(PurchaseReceiptEffect.NavigateToReading(bookId))
-            PurchaseReceiptEvent.ShareClicked,
-            PurchaseReceiptEvent.ReceiptClicked -> Unit
-        }
-    }
-
-    private fun load() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = getPurchaseDetails(bookId)) {
-                is AppResult.Success -> _uiState.update {
-                    result.data.toPurchaseReceiptUiState().copy(isLoading = false, errorMessage = null)
-                }
-                is AppResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.error.toPresentationMessage())
-                }
-            }
+            PurchaseReceiptEvent.ReadNowClicked ->
+                _uiState.value.bookId?.let { emitEffect(PurchaseReceiptEffect.NavigateToReading(it)) }
         }
     }
 
