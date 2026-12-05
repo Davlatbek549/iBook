@@ -343,6 +343,10 @@
     <string name="friends_request_sent_just_now">Sent just now</string>
     <string name="friends_read_ago">%1$s ago</string>
     <string name="friends_read_just_now">just now</string>
+    <plurals name="friends_unread_messages">
+        <item quantity="one">%1$d unread message</item>
+        <item quantity="other">%1$d unread messages</item>
+    </plurals>
     <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>
     <string name="social_try_again">Try again</string>
     <string name="invite_title">Invite friends</string>

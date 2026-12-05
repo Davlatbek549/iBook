@@ -46,10 +46,30 @@ class NotificationsViewModel(
         }
     }
 
+    /** The cached feed is for opening on; after the first load it has nothing to add. */
+    private var triedCache = false
+
+    /**
+     * On opening, the feed as it was last time shows while the server is asked, and the server's
+     * feed then takes its place. If the server cannot be reached the cached feed stays, and the
+     * error only shows when there is nothing to fall back on.
+     */
     private fun load() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = getNotifications()) {
+            val fresh = async { getNotifications() }
+            if (!triedCache) {
+                triedCache = true
+                getNotifications.cached()?.let { cached ->
+                    _uiState.update {
+                        if (it.items.isNotEmpty()) it else it.copy(
+                            items = cached.map { notification -> notification.toNotificationUi() },
+                            todayKey = localDayKey(now()),
+                        )
+                    }
+                }
+            }
+            when (val result = fresh.await()) {
                 is AppResult.Success -> _uiState.update {
                     it.copy(
                         items = result.data.map { notification -> notification.toNotificationUi() },

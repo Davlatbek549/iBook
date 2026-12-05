@@ -6,6 +6,7 @@ import com.example.dz.domain.model.Book
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.FriendRequest
 import com.example.dz.domain.model.SocialUser
+import com.example.dz.domain.usecase.chat.GetChatsUseCase
 import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
 import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
 import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
@@ -48,11 +49,12 @@ class FriendListViewModelTest {
     private val fromRosa = FriendRequest("r1", SocialUser("rosa", "Rosa Iqbal"), Instant.parse("2026-12-01T08:00:00Z"))
     private val fromTomas = FriendRequest("r2", SocialUser("tomas", "Tomas Élan"), Instant.parse("2026-11-30T08:00:00Z"))
 
-    private fun viewModel(social: FakeSocialRepository) = FriendListViewModel(
+    private fun viewModel(social: FakeSocialRepository, chats: FakeChatRepository = FakeChatRepository()) = FriendListViewModel(
         GetFriendsUseCase(social),
         GetFriendRequestsUseCase(social),
         AcceptFriendRequestUseCase(social),
         DeclineFriendRequestUseCase(social),
+        GetChatsUseCase(chats),
     )
 
     @Test
@@ -205,5 +207,122 @@ class FriendListViewModelTest {
 
         assertTrue(vm.uiState.value.showsError)
         assertFalse(vm.uiState.value.isEmpty)
+    }
+
+    // ── Unread badges ─────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `each friend's row carries how many of their messages are unopened`() = runTest(dispatcher) {
+        val chats = FakeChatRepository(AppResult.Success(listOf(unread("maya", 3), unread("sena", 0))))
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya, sena, jonas))), chats)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(3, state.unreadFor("maya"))
+        assertEquals(0, state.unreadFor("sena"))
+        assertEquals(0, state.unreadFor("jonas"))
+    }
+
+    @Test
+    fun `counts that fail to load cost only the badges, never the list`() = runTest(dispatcher) {
+        val chats = FakeChatRepository(AppResult.Error(AppError.Timeout))
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya, sena))), chats)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertNull(state.errorMessage)
+        assertEquals(listOf("maya"), state.readingNow.map { it.id })
+        assertEquals(0, state.unreadFor("maya"))
+    }
+
+    @Test
+    fun `coming back to the screen asks for the counts again, and only the counts`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena)))
+        val chats = FakeChatRepository(AppResult.Success(listOf(unread("maya", 2))))
+        val vm = viewModel(social, chats)
+        advanceUntilIdle()
+
+        // The first resume arrives with the opening load, which already asked.
+        vm.onEvent(FriendListEvent.ScreenResumed)
+        advanceUntilIdle()
+        assertEquals(1, chats.chatLoads)
+
+        // Back from Maya's thread: opening it marked her messages read on the server.
+        chats.chats = AppResult.Success(emptyList())
+        vm.onEvent(FriendListEvent.ScreenResumed)
+        advanceUntilIdle()
+
+        assertEquals(2, chats.chatLoads)
+        assertEquals(1, social.friendLoads)
+        assertEquals(0, vm.uiState.value.unreadFor("maya"))
+    }
+
+    @Test
+    fun `a refresh that fails keeps the counts already shown`() = runTest(dispatcher) {
+        val chats = FakeChatRepository(AppResult.Success(listOf(unread("maya", 2))))
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya))), chats)
+        advanceUntilIdle()
+        vm.onEvent(FriendListEvent.ScreenResumed)
+
+        chats.chats = AppResult.Error(AppError.Network)
+        vm.onEvent(FriendListEvent.ScreenResumed)
+        advanceUntilIdle()
+
+        assertEquals(2, vm.uiState.value.unreadFor("maya"))
+    }
+
+    // ── Opening on what was there last time ──────────────────────────────────────────────────
+
+    @Test
+    fun `the list opens on what was there last time while the server wakes, then shows its answer`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, jonas)), AppResult.Success(emptyList())).apply {
+            cachedFriends = listOf(maya)
+            cachedRequests = listOf(fromRosa)
+            friendsGate = kotlinx.coroutines.CompletableDeferred()
+        }
+        val chats = FakeChatRepository(AppResult.Success(emptyList())).apply { cachedChats = listOf(unread("maya", 1)) }
+        val vm = viewModel(social, chats)
+        advanceUntilIdle()
+
+        var state = vm.uiState.value
+        assertFalse(state.isFirstLoad, "no spinner: there is something to show")
+        assertEquals(listOf("maya"), state.readingNow.map { it.id })
+        assertEquals(listOf("Rosa Iqbal"), state.requests.map { it.fromName })
+        assertEquals(1, state.unreadFor("maya"))
+        assertFalse(state.isEmpty)
+
+        social.friendsGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        state = vm.uiState.value
+        assertEquals(listOf("maya", "jonas"), state.readingNow.map { it.id })
+        assertEquals(emptyList(), state.requests)
+        assertEquals(0, state.unreadFor("maya"))
+    }
+
+    @Test
+    fun `offline, the list keeps what was there last time, without an error over it`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Error(AppError.Network), AppResult.Error(AppError.Network)).apply {
+            cachedFriends = listOf(maya, sena)
+            cachedRequests = listOf(fromRosa)
+        }
+        val chats = FakeChatRepository(AppResult.Error(AppError.Network)).apply { cachedChats = listOf(unread("sena", 2)) }
+        val vm = viewModel(social, chats)
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertFalse(state.showsError)
+        assertFalse(state.isEmpty, "an unreachable server is not an empty roster")
+        assertEquals(listOf("maya"), state.readingNow.map { it.id })
+        assertEquals(listOf("sena"), state.quietLately.map { it.id })
+        assertEquals(listOf("Rosa Iqbal"), state.requests.map { it.fromName })
+        assertEquals(2, state.unreadFor("sena"))
+    }
+
+    @Test
+    fun `with nothing kept, an unreachable server is still the screen's error`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Error(AppError.Network)))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showsError)
     }
 }

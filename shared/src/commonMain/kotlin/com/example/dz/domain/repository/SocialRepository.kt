@@ -7,10 +7,16 @@ import com.example.dz.domain.model.SocialUser
 
 interface SocialRepository {
     suspend fun getFriends(): AppResult<List<Friend>>
+
+    /** The last friends the server sent this account, to show while asking again. Null when there are none. */
+    suspend fun getCachedFriends(): List<Friend>? = null
     suspend fun getFriendDetails(friendId: String): AppResult<Friend>
 
     /** Requests waiting on the reader, newest first. */
     suspend fun getFriendRequests(): AppResult<List<FriendRequest>>
+
+    /** The last requests the server sent this account. Null when there are none. */
+    suspend fun getCachedFriendRequests(): List<FriendRequest>? = null
 
     /** Answers with the new friend. */
     suspend fun acceptFriendRequest(requestId: String): AppResult<Friend>

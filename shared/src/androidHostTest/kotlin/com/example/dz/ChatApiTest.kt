@@ -6,6 +6,7 @@ import com.example.dz.data.remote.api.ApiConfig
 import com.example.dz.data.remote.api.KtorChatApi
 import com.example.dz.data.remote.api.createAuthHttpClient
 import com.example.dz.data.repository.RemoteChatRepository
+import com.example.dz.domain.model.ChatSummary
 import com.example.dz.domain.model.Message
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -29,7 +30,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
-/** The app's side of dz-server's `/messages/{friendId}`, against a stand-in server answering in its shapes. */
+/** The app's side of dz-server's `/messages/{friendId}` and `/chats`, against a stand-in server answering in its shapes. */
 class ChatApiTest {
 
     private val baseUrl = "https://example.com/api/v1"
@@ -105,6 +106,27 @@ class ChatApiTest {
 
         assertEquals(AppResult.Error(AppError.NotFound), thread)
         assertIs<AppResult.Error>(send)
+    }
+
+    @Test
+    fun `the chats overview gives each friend's unread count, and a friend never written to has none`() {
+        var seen: HttpRequestData? = null
+        val chats = withRepository(handler = { request ->
+            seen = request
+            respond(SocialServerShapes.CHATS, HttpStatusCode.OK, json)
+        }) { repo -> assertIs<AppResult.Success<List<ChatSummary>>>(repo.getChats()).data }
+
+        assertEquals(HttpMethod.Get, seen!!.method)
+        assertEquals("/api/v1/chats", seen!!.url.encodedPath)
+
+        val (maya, sena) = chats
+        assertEquals(SocialServerShapes.MAYA_ID, maya.friendId)
+        assertEquals(2, maya.unreadCount)
+        assertEquals("Which chapter?", maya.lastMessage?.text)
+        assertFalse(maya.lastMessage!!.isMine)
+        assertEquals(SocialServerShapes.SENA_ID, sena.friendId)
+        assertEquals(0, sena.unreadCount)
+        assertNull(sena.lastMessage)
     }
 
     @Test

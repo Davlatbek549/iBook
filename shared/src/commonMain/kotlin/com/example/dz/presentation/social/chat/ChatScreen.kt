@@ -28,7 +28,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -97,8 +101,22 @@ fun ChatScreen(
     modifier: Modifier = Modifier
 ) {
     val scroll = rememberScrollState()
-    // A new message, or the thread arriving, lands at the bottom where the newest one is.
-    LaunchedEffect(uiState.messages.size) { scroll.animateScrollTo(scroll.maxValue) }
+    // Whether the reader is down at the newest message. Only the reader moving the thread changes
+    // it: the thread growing below them leaves the offset where it was, so it does not.
+    var atNewest by remember { mutableStateOf(true) }
+    LaunchedEffect(scroll) {
+        snapshotFlow { scroll.value }.collect { offset -> atNewest = offset >= scroll.maxValue - FOLLOW_SLOP_PX }
+    }
+    // What arrives — the thread loading, a reply a check found — is followed to the bottom only
+    // when the reader is already there. Reading back up through the thread, they stay put.
+    LaunchedEffect(uiState.messages.size) {
+        if (atNewest) scroll.animateScrollTo(scroll.maxValue)
+    }
+    // Their own message, just sent or sent again, is always shown: they are looking for it.
+    val newestSending = uiState.messages.lastOrNull { it.fromMe && it.status == SendStatus.Sending }?.id
+    LaunchedEffect(newestSending) {
+        if (newestSending != null) scroll.animateScrollTo(scroll.maxValue)
+    }
     val todayKey = remember(uiState.messages) { localDayKey(currentEpochMillis()) }
 
     OrganicScreen(modifier = modifier) {
@@ -296,6 +314,9 @@ private fun FriendIdentity(
         content = content,
     )
 }
+
+/** How far above the bottom, in pixels, still counts as being at the newest message. */
+private const val FOLLOW_SLOP_PX = 48
 
 /** "Today", "Yesterday", or the date — "17 Sep 2026" — for anything older. */
 @Composable

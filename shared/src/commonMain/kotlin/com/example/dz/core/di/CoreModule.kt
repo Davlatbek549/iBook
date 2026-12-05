@@ -28,6 +28,7 @@ import com.example.dz.data.local.GoalLocalDataSource
 import com.example.dz.data.local.LibraryLocalDataSource
 import com.example.dz.data.local.LocalDataSource
 import com.example.dz.data.local.LocalDataSourceImpl
+import com.example.dz.data.local.SocialCache
 import com.example.dz.data.local.ReviewLocalDataSource
 import com.example.dz.data.local.db.createDatabase
 import com.example.dz.data.remote.api.ApiConfig
@@ -101,6 +102,7 @@ import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
 import com.example.dz.domain.usecase.book.SearchBooksUseCase
 import com.example.dz.domain.usecase.book.DeleteDownloadUseCase
 import com.example.dz.domain.usecase.book.DownloadBookUseCase
+import com.example.dz.domain.usecase.chat.GetChatsUseCase
 import com.example.dz.domain.usecase.chat.GetMessagesUseCase
 import com.example.dz.domain.usecase.chat.SendMessageUseCase
 import com.example.dz.domain.usecase.collection.CreateCollectionUseCase
@@ -232,11 +234,12 @@ val coreModule = module {
     factory { StartEmailChangeUseCase(get()) }
     factory { ConfirmEmailChangeUseCase(get()) }
     single<SocialApi> { KtorSocialApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<SocialRepository> { RemoteSocialRepository(get()) }
+    single { SocialCache(get()) }
+    single<SocialRepository> { RemoteSocialRepository(get(), get()) }
     single<ChatApi> { KtorChatApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<ChatRepository> { RemoteChatRepository(get(), get()) }
+    single<ChatRepository> { RemoteChatRepository(get(), get(), get()) }
     single<NotificationApi> { KtorNotificationApi(get(named(AUTH_HTTP_CLIENT)), get<ApiConfig>().baseUrl) }
-    single<NotificationRepository> { RemoteNotificationRepository(get()) }
+    single<NotificationRepository> { RemoteNotificationRepository(get(), get()) }
     // Payments: the store (see billingModule) takes them; the ledger keeps what was bought.
     single { PurchaseLedger(get()) }
     single<MembershipRepository> { MembershipRepositoryImpl(get(), get()) }
@@ -316,6 +319,7 @@ val coreModule = module {
     factory { GetSuggestedReadersUseCase(get()) }
     factory { SendFriendRequestUseCase(get()) }
 
+    factory { GetChatsUseCase(get()) }
     factory { GetMessagesUseCase(get()) }
     factory { SendMessageUseCase(get()) }
 
@@ -366,7 +370,7 @@ val coreModule = module {
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { SettingsViewModel(get(), get(), get(), get(), get()) }
 
-    factory { FriendListViewModel(get(), get(), get(), get()) }
+    factory { FriendListViewModel(get(), get(), get(), get(), get()) }
     factory { (friendId: String) -> FriendDetailViewModel(friendId, get()) }
     factory { (friendId: String) -> ChatViewModel(friendId, get(), get(), get()) }
     factory { InviteFriendsViewModel(get(), get()) }

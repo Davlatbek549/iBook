@@ -10,4 +10,7 @@ sealed interface FriendListEvent {
     data object RequestsDismissed : FriendListEvent
     data class AcceptRequestClicked(val requestId: String) : FriendListEvent
     data class DeclineRequestClicked(val requestId: String) : FriendListEvent
+
+    /** Back in front, after a chat or anywhere else: the unread counts may have changed. */
+    data object ScreenResumed : FriendListEvent
 }

@@ -69,6 +69,22 @@ internal object SocialServerShapes {
         ]}
     """.trimIndent()
 
+    /**
+     * `GET /chats`: `ChatsResponse`, one `ChatResponse` per accepted friend. Maya has written twice
+     * since I last opened our thread; Sena and I have never written, so `lastMessage` is null.
+     */
+    val CHATS = """
+        {"chats":[
+          {"friend":{"id":"$MAYA_ID","name":"Maya Okonjo","avatarUrl":"https://cdn.example.com/u/maya.jpg"},
+           "lastMessage":{"id":"m-5","senderId":"$MAYA_ID","recipientId":"$ME_ID","text":"Which chapter?",
+             "createdAt":"2026-12-01T09:40:00.000300Z","readAt":null},
+           "unreadCount":2},
+          {"friend":{"id":"$SENA_ID","name":"Sena Aydin","avatarUrl":null},
+           "lastMessage":null,
+           "unreadCount":0}
+        ]}
+    """.trimIndent()
+
     /** What `POST /messages/{friendId}` answers with, 201. */
     val SENT = """
         {"id":"m-3","senderId":"$ME_ID","recipientId":"$MAYA_ID","text":"Reading it after this one.",
