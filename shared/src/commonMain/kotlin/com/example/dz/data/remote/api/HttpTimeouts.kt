@@ -28,6 +28,14 @@ internal object HttpTimeouts {
 
     /** The whole round trip, the backstop that stops a request hanging indefinitely. */
     const val REQUEST_MILLIS = 150_000L
+
+    /**
+     * The book catalogues (Open Library, Gutendex), which are not the sleeping server above and
+     * get none of its patience. Open Library's subject search measured 3 to 20 seconds; Gutendex
+     * answers in a tenth of a second when it is up and, when it is not, holds the request open with
+     * no answer at all. Past this the reader is better served by "try again" than by a spinner.
+     */
+    const val CATALOGUE_MILLIS = 20_000L
 }
 
 /** Applies [HttpTimeouts] to a client under construction. */

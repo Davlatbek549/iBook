@@ -515,7 +515,8 @@ fun DZNavGraph() {
                     onPresenceClick = { homeViewModel.onEvent(HomeEvent.PresenceClicked) },
                     onGoalClick = { homeViewModel.onEvent(HomeEvent.GoalClicked) },
                     onCategoryClick = { id -> homeViewModel.onEvent(HomeEvent.CategoryClicked(id)) },
-                    onProfileClick = { homeViewModel.onEvent(HomeEvent.ProfileClicked) }
+                    onProfileClick = { homeViewModel.onEvent(HomeEvent.ProfileClicked) },
+                    onRetryClick = { homeViewModel.onEvent(HomeEvent.RetryClicked) },
                 )
             }
 

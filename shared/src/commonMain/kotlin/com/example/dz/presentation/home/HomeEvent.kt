@@ -13,5 +13,8 @@ sealed interface HomeEvent {
      * refetched on every return to the tab.
      */
     data object Resumed : HomeEvent
+
+    /** The catalogue could not be loaded and nothing was saved to show instead; ask again. */
+    data object RetryClicked : HomeEvent
     data object ProfileClicked : HomeEvent
 }

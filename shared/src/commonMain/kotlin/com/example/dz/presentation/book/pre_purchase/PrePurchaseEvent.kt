@@ -12,4 +12,7 @@ sealed interface PrePurchaseEvent {
     data object DownloadClicked : PrePurchaseEvent
     data object AuthorClicked : PrePurchaseEvent
     data class RelatedBookClicked(val bookId: String) : PrePurchaseEvent
+
+    /** Asks for the book again after it could not be loaded. */
+    data object RetryClicked : PrePurchaseEvent
 }

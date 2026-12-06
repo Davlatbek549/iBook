@@ -2,11 +2,16 @@ package com.example.dz.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
 import com.example.dz.core.time.currentEpochMillis
 import com.example.dz.core.time.timeOfDay
-import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.Book
 import com.example.dz.domain.model.Category
+import com.example.dz.domain.model.Friend
+import com.example.dz.domain.model.HomeCatalogue
+import com.example.dz.domain.model.HomeCatalogueShelf
+import com.example.dz.domain.repository.HomeCatalogueRepository
 import com.example.dz.domain.usecase.book.GetBooksByCategoryUseCase
 import com.example.dz.domain.usecase.book.GetCategoriesUseCase
 import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
@@ -16,8 +21,8 @@ import com.example.dz.domain.usecase.library.GetLibraryBooksUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
 import com.example.dz.presentation.mvi.toPresentationMessage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,13 +39,20 @@ class HomeViewModel(
     private val getLibraryBooks: GetLibraryBooksUseCase,
     private val getCategories: GetCategoriesUseCase,
     private val getReadingGoal: GetReadingGoalUseCase,
-    private val getBooksByCategory: GetBooksByCategoryUseCase
+    private val getBooksByCategory: GetBooksByCategoryUseCase,
+    private val savedCatalogue: HomeCatalogueRepository,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
 
     private val _effects = MutableSharedFlow<HomeEffect>()
     val effects = _effects.asSharedFlow()
+
+    /** The on-device read: name, goal, the book in progress. */
+    private var localJob: Job? = null
+
+    /** The catalogue and friends, from the network. */
+    private var catalogueJob: Job? = null
 
     init {
         load()
@@ -55,131 +67,167 @@ class HomeViewModel(
             HomeEvent.PresenceClicked -> emitEffect(HomeEffect.NavigateToFriends)
             HomeEvent.GoalClicked -> emitEffect(HomeEffect.NavigateToGoal)
             HomeEvent.Resumed -> refreshLocal()
+            HomeEvent.RetryClicked -> load()
             is HomeEvent.CategoryClicked -> emitEffect(HomeEffect.NavigateToCategory(event.categoryId))
             HomeEvent.ProfileClicked -> emitEffect(HomeEffect.NavigateToProfile)
         }
     }
 
+    /**
+     * Fills Home a section at a time, each as soon as its own answer is in.
+     *
+     * It used to wait for every call before drawing any of them, which made Home as slow as its
+     * slowest source: Picked for you comes from Gutendex in a tenth of a second, but sat behind
+     * three Open Library genre searches that take 3 to 20 seconds, and behind a Gutendex that
+     * sometimes does not answer at all. Now the on-device sections come first, the catalogue
+     * this device last showed comes next (see [HomeCatalogueRepository]), and each fresh answer
+     * replaces its own section when it lands. An answer that fails leaves what is there alone.
+     */
     private fun load() {
-        viewModelScope.launch {
+        refreshLocal()
+        catalogueJob?.cancel()
+        catalogueJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            // The genre list is the app's own, so this answers at once; the shelves are named by it.
+            val categories = (getCategories() as? AppResult.Success)?.data.orEmpty()
+            _uiState.update { it.copy(categories = categories) }
+            showSaved()
 
-            // None of these depend on each other, and awaited one after another they stacked up
-            // into a visibly slow Home — seven round trips before the first pixel changed. The only
-            // ordering that survives is the genre shelves, which cannot start until the category
-            // list has named the genres.
+            var booksError: AppError? = null
+            var shelvesError: AppError? = null
+            var anythingFresh = false
             coroutineScope {
-            val booksAsync = async { getHomeBooks() }
-            val continueReadingAsync = async { getContinueReading() }
-            val friendsAsync = async { getFriends() }
-            val libraryAsync = async { getLibraryBooks() }
-            val categoriesAsync = async { getCategories() }
-            val goalAsync = async { getReadingGoal() }
-
-            val booksResult = booksAsync.await()
-            val continueReadingResult = continueReadingAsync.await()
-            val friendsResult = friendsAsync.await()
-            val libraryResult = libraryAsync.await()
-            val categoriesResult = categoriesAsync.await()
-            val goalResult = goalAsync.await()
-
-            val categories = (categoriesResult as? AppResult.Success)?.data.orEmpty()
-            val categoryShelves = shelvesFor(categories)
-
-            val books = (booksResult as? AppResult.Success)?.data.orEmpty()
-            val continueReading = (continueReadingResult as? AppResult.Success)?.data
-            val friends = (friendsResult as? AppResult.Success)?.data.orEmpty()
-
-            // Part-read books, minus whichever one the Keep going card already has. Showing the
-            // same book twice, a card apart, reads as a bug rather than as emphasis.
-            val shelf = (libraryResult as? AppResult.Success)?.data
-                .orEmpty()
-                .filter { it.progressPercent in 1..99 && it.book.id != continueReading?.book?.id }
-            // Read now, after the slow calls, not alongside them: the shelves can take long
-            // enough for the reader to change their photo or name in the meantime, and
-            // [refreshLocal] would have shown the new one, only for this to put the old one back.
-            // It is the session on this device, so reading it here costs nothing.
-            val user = (getProfile() as? AppResult.Success)?.data?.user
-
-            // The shelf is the screen; a name or a presence figure that failed to load is a
-            // quieter Home, not an error worth putting in front of the reader.
-            val error = listOf(booksResult, continueReadingResult)
-                .firstNotNullOfOrNull { result ->
-                    (result as? AppResult.Error)?.error?.toPresentationMessage()
+                launch { loadFriends() }
+                launch {
+                    when (val result = getHomeBooks()) {
+                        is AppResult.Success -> {
+                            anythingFresh = true
+                            showBooks(result.data)
+                        }
+                        is AppResult.Error -> booksError = result.error
+                    }
                 }
+                // Only the first few genres get a carousel: each is its own slow request, and the
+                // tiles below carry the rest.
+                categories.take(CATEGORY_SHELF_COUNT).forEach { category ->
+                    launch {
+                        when (val result = getBooksByCategory(category.id)) {
+                            is AppResult.Success -> {
+                                anythingFresh = true
+                                showShelf(category, result.data.take(SHELF_BOOK_COUNT))
+                            }
+                            is AppResult.Error -> shelvesError = result.error
+                        }
+                    }
+                }
+            }
 
+            val shown = _uiState.value
+            // Something to browse is better than an apology for what is missing, so the error is
+            // only for a Home with no catalogue on it at all.
+            val nothingToBrowse = shown.books.isEmpty() && shown.categoryShelves.isEmpty()
             _uiState.update {
                 it.copy(
-                    books = books,
-                    continueReading = continueReading,
-                    shelf = shelf,
-                    // The shelf carousel already leads with the first title, so the hero takes the
-                    // one after it rather than showing the same cover twice.
-                    editorsPick = books.getOrNull(1) ?: books.firstOrNull(),
-                    friendsReading = friends.filter { it.currentBook != null },
-                    categories = categories,
-                    categoryShelves = categoryShelves,
-                    goal = (goalResult as? AppResult.Success)?.data,
-                    userName = user?.name?.let(::firstNameOf),
-                    userAvatarUrl = user?.avatarUrl,
-                    greeting = timeOfDay(currentEpochMillis()),
-                    presence = presenceOf(friends),
                     isLoading = false,
-                    errorMessage = error
+                    errorMessage = (booksError ?: shelvesError)
+                        ?.takeIf { nothingToBrowse }
+                        ?.toPresentationMessage(),
                 )
             }
-            }
+            if (anythingFresh) savedCatalogue.save(shown.toCatalogue())
+        }
+    }
+
+    /** The catalogue as this device last showed it, until the fresh one arrives. */
+    private suspend fun showSaved() {
+        val saved = savedCatalogue.saved() ?: return
+        _uiState.update { state ->
+            state.copy(
+                books = state.books.ifEmpty { saved.books },
+                editorsPick = state.editorsPick ?: editorsPickOf(saved.books),
+                categoryShelves = state.categoryShelves.ifEmpty {
+                    saved.shelves.map { CategoryShelf(it.category, it.books) }
+                },
+            )
+        }
+    }
+
+    private fun showBooks(books: List<Book>) {
+        _uiState.update { it.copy(books = books, editorsPick = editorsPickOf(books)) }
+    }
+
+    /**
+     * Puts one genre's shelf in its place. Shelves keep the genres' order whichever answers
+     * first, so a heading never moves to another shelf as the others arrive. A genre that comes
+     * back empty is dropped rather than drawn as a headed void.
+     */
+    private fun showShelf(category: Category, books: List<Book>) {
+        _uiState.update { state ->
+            val others = state.categoryShelves.filterNot { it.category.id == category.id }
+            val shelves = if (books.isEmpty()) others else others + CategoryShelf(category, books)
+            state.copy(
+                categoryShelves = shelves.sortedBy { shelf ->
+                    state.categories.indexOfFirst { it.id == shelf.category.id }
+                        .takeIf { it >= 0 } ?: Int.MAX_VALUE
+                }
+            )
+        }
+    }
+
+    private suspend fun loadFriends() {
+        // A presence figure that failed to load is a quieter Home, not an error worth showing.
+        val friends = (getFriends() as? AppResult.Success)?.data ?: return
+        _uiState.update {
+            it.copy(
+                friendsReading = friends.filter { friend -> friend.currentBook != null },
+                presence = presenceOf(friends),
+            )
         }
     }
 
     /**
-     * A carousel per genre, fetched together rather than one after another.
-     *
-     * Only the first few genres get one: each is its own request, and a screen that opens with a
-     * dozen of them in flight is slower than one that shows three and lets the tiles below carry
-     * the rest. Genres that come back empty are dropped rather than drawn as a headed void.
-     */
-    private suspend fun shelvesFor(categories: List<Category>): List<CategoryShelf> = coroutineScope {
-        categories.take(CATEGORY_SHELF_COUNT)
-            .map { category ->
-                async {
-                    val books = (getBooksByCategory(category.id) as? AppResult.Success)?.data.orEmpty()
-                    CategoryShelf(category = category, books = books.take(SHELF_BOOK_COUNT))
-                }
-            }
-            .awaitAll()
-            .filter { it.books.isNotEmpty() }
-    }
-
-    /**
-     * Re-reads what reading changes, without going back to the network.
+     * Re-reads what reading changes, without going back to the catalogue.
      *
      * The view model outlives a trip into the reader, so `init` alone left Home showing the
      * minutes it loaded on first open: read for ten minutes, come back, and the goal ring still
-     * said zero.
+     * said zero. A read already in flight answers a second ask, so opening Home does not run
+     * the reading sync twice.
      */
     private fun refreshLocal() {
-        viewModelScope.launch {
-            // Read from the session on this device, so cheap: a name or photo changed in Edit
-            // Profile shows here as soon as Home is back on screen.
-            val user = (getProfile() as? AppResult.Success)?.data?.user
-            val continueReading = (getContinueReading() as? AppResult.Success)?.data
-            val shelf = (getLibraryBooks() as? AppResult.Success)?.data
-                .orEmpty()
-                .filter { it.progressPercent in 1..99 && it.book.id != continueReading?.book?.id }
+        if (localJob?.isActive == true) return
+        localJob = viewModelScope.launch { readLocal() }
+    }
 
+    private suspend fun readLocal() = coroutineScope {
+        // Home can sit open across noon or six; the greeting is re-read rather than left on
+        // whichever one was true when the app opened.
+        _uiState.update { it.copy(greeting = timeOfDay(currentEpochMillis())) }
+        launch {
+            // The session on this device, so cheap: a name or photo changed in Edit Profile
+            // shows here as soon as Home is back on screen.
+            val user = (getProfile() as? AppResult.Success)?.data?.user
             _uiState.update {
                 it.copy(
-                    continueReading = continueReading,
-                    shelf = shelf,
-                    // Home can sit open across noon or six; the greeting is re-read rather than
-                    // left on whichever one was true when the app opened.
-                    greeting = timeOfDay(currentEpochMillis()),
-                    goal = (getReadingGoal() as? AppResult.Success)?.data ?: it.goal,
                     userName = user?.name?.let(::firstNameOf) ?: it.userName,
                     userAvatarUrl = if (user != null) user.avatarUrl else it.userAvatarUrl,
                 )
             }
+        }
+        launch {
+            val goal = (getReadingGoal() as? AppResult.Success)?.data
+            _uiState.update { it.copy(goal = goal ?: it.goal) }
+        }
+        launch {
+            // Both go through the reading sync, which may ask the server first.
+            val continueReadingAsync = async { getContinueReading() }
+            val libraryAsync = async { getLibraryBooks() }
+            val continueReading = (continueReadingAsync.await() as? AppResult.Success)?.data
+            // Part-read books, minus whichever one the Keep going card already has. Showing the
+            // same book twice, a card apart, reads as a bug rather than as emphasis.
+            val shelf = (libraryAsync.await() as? AppResult.Success)?.data
+                .orEmpty()
+                .filter { it.progressPercent in 1..99 && it.book.id != continueReading?.book?.id }
+            _uiState.update { it.copy(continueReading = continueReading, shelf = shelf) }
         }
     }
 
@@ -218,3 +266,15 @@ class HomeViewModel(
  * ("Davlatbek Ma…") where a first name fits and reads like a greeting.
  */
 private fun firstNameOf(name: String): String? = name.trim().substringBefore(' ').takeIf { it.isNotEmpty() }
+
+/**
+ * The shelf carousel already leads with the first title, so the hero takes the one after it
+ * rather than showing the same cover twice.
+ */
+private fun editorsPickOf(books: List<Book>): Book? = books.getOrNull(1) ?: books.firstOrNull()
+
+/** What Home shows of the catalogue, and no more: Picked for you, then New this week. */
+private fun HomeUiState.toCatalogue() = HomeCatalogue(
+    books = books.take(PICKED_FOR_YOU_LIMIT + NEW_THIS_WEEK_LIMIT),
+    shelves = categoryShelves.map { HomeCatalogueShelf(it.category, it.books) },
+)

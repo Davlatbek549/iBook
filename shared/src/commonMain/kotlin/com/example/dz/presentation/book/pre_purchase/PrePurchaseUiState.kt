@@ -52,6 +52,12 @@ data class PrePurchaseUiState(
     val isDownloaded: Boolean = false,
     val isDownloading: Boolean = false,
     val isLoading: Boolean = false,
+    /**
+     * Set when the book itself could not be loaded. The page then shows this and "try again"
+     * instead of a book with no title, cover or description.
+     */
+    val loadError: String? = null,
+    /** A download that failed; the book is still shown. */
     val errorMessage: String? = null
 )
 

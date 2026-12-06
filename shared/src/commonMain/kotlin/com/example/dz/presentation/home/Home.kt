@@ -62,6 +62,7 @@ import com.example.dz.designsystem.theme.organicHeadingFontFamily
 import com.example.dz.domain.model.Book
 import com.example.dz.domain.model.LibraryBook
 import com.example.dz.presentation.common.uniqueLazyKeys
+import com.example.dz.presentation.social.common.SocialErrorCard
 import dz.shared.generated.resources.Res
 import dz.shared.generated.resources.goal_finish_it
 import dz.shared.generated.resources.goal_met
@@ -111,6 +112,7 @@ fun HomeScreen(
     onGoalClick: () -> Unit = {},
     onCategoryClick: (String) -> Unit = {},
     onProfileClick: () -> Unit = {},
+    onRetryClick: () -> Unit = {},
 ) {
     val picked = uiState.books
     val newThisWeek = uiState.books.drop(PICKED_FOR_YOU_LIMIT).take(NEW_THIS_WEEK_LIMIT)
@@ -138,8 +140,10 @@ fun HomeScreen(
 
     // A first load with nothing to show yet gets the screen's own shape in grey. A reload with
     // content already on screen does not — blanking a page the reader is looking at to say
-    // "refreshing" is worse than letting the numbers change under them.
-    if (uiState.isLoading && uiState.books.isEmpty() && uiState.continueReading == null) {
+    // "refreshing" is worse than letting the numbers change under them. The goal is read from
+    // the device and lands almost at once, so the grey page is gone as soon as there is anything
+    // real; a catalogue still on its way gets a grey carousel of its own (below) instead.
+    if (uiState.isLoading && uiState.books.isEmpty() && uiState.continueReading == null && uiState.goal == null) {
         HomeSkeleton()
         return
     }
@@ -238,6 +242,21 @@ fun HomeScreen(
                 }
             }
 
+            val catalogueError = uiState.errorMessage
+            if (uiState.books.isEmpty()) {
+                if (uiState.isLoading) {
+                    item(key = "picked-loading") { CarouselSkeleton() }
+                } else if (catalogueError != null) {
+                    item(key = "catalogue-error") {
+                        SocialErrorCard(
+                            message = catalogueError,
+                            onRetry = onRetryClick,
+                            modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
+                        )
+                    }
+                }
+            }
+
             bookCarousel(
                 key = "picked",
                 title = pickedForYouLabel,
@@ -317,9 +336,14 @@ fun HomeScreen(
             }
 
             uiState.categoryShelves.forEachIndexed { index, shelf ->
+                // Headed by the genre's place in the list, not the shelf's place on screen: shelves
+                // arrive one at a time, and a heading should not hop to another shelf when an
+                // earlier one lands.
+                val slot = uiState.categories.indexOfFirst { it.id == shelf.category.id }
+                    .takeIf { it >= 0 } ?: index
                 bookCarousel(
                     key = "shelf-${shelf.category.id}",
-                    title = shelfHeadings[index % shelfHeadings.size],
+                    title = shelfHeadings[slot % shelfHeadings.size],
                     books = shelf.books,
                     actionLabel = seeAllLabel,
                     onActionClick = { onCategoryClick(shelf.category.id) },
@@ -458,30 +482,7 @@ private fun HomeSkeleton() {
                 cornerRadius = 28.dp,
             )
 
-            OrganicSkeleton(
-                modifier = Modifier
-                    .padding(horizontal = ORGANIC_GUTTER, vertical = 6.dp)
-                    .fillMaxWidth(0.45f)
-                    .height(21.dp),
-            )
-
-            Row(
-                modifier = Modifier.padding(start = ORGANIC_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // Three covers is what fits across, and the third is cut by the edge exactly as a
-                // real carousel is.
-                repeat(3) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OrganicSkeleton(
-                            modifier = Modifier.width(112.dp).height(118.dp),
-                            cornerRadius = 18.dp,
-                        )
-                        OrganicSkeleton(modifier = Modifier.width(96.dp).height(13.dp))
-                        OrganicSkeleton(modifier = Modifier.width(64.dp).height(11.dp))
-                    }
-                }
-            }
+            CarouselSkeleton()
 
             repeat(2) {
                 Row(
@@ -502,6 +503,37 @@ private fun HomeSkeleton() {
                         OrganicSkeleton(modifier = Modifier.fillMaxWidth(0.75f).height(17.dp))
                         OrganicSkeleton(modifier = Modifier.fillMaxWidth(0.45f).height(12.dp))
                     }
+                }
+            }
+        }
+    }
+}
+
+/** A shelf's heading and covers in grey: part of [HomeSkeleton], and Picked for you's place while it loads. */
+@Composable
+private fun CarouselSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OrganicSkeleton(
+            modifier = Modifier
+                .padding(horizontal = ORGANIC_GUTTER, vertical = 6.dp)
+                .fillMaxWidth(0.45f)
+                .height(21.dp),
+        )
+
+        Row(
+            modifier = Modifier.padding(start = ORGANIC_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Three covers is what fits across, and the third is cut by the edge exactly as a
+            // real carousel is.
+            repeat(3) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OrganicSkeleton(
+                        modifier = Modifier.width(112.dp).height(118.dp),
+                        cornerRadius = 18.dp,
+                    )
+                    OrganicSkeleton(modifier = Modifier.width(96.dp).height(13.dp))
+                    OrganicSkeleton(modifier = Modifier.width(64.dp).height(11.dp))
                 }
             }
         }
@@ -729,8 +761,8 @@ private fun PresenceCard(
 }
 
 /** The carousel shows seven; what follows it fills the list below. */
-private const val PICKED_FOR_YOU_LIMIT = 7
-private const val NEW_THIS_WEEK_LIMIT = 2
+internal const val PICKED_FOR_YOU_LIMIT = 7
+internal const val NEW_THIS_WEEK_LIMIT = 2
 
 /** Six tiles is three rows — enough to browse without turning Home into the Categories screen. */
 private const val GENRE_LIMIT = 6
