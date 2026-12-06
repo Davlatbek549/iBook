@@ -1,7 +1,6 @@
 package com.example.dz.presentation.social.friends
 
 sealed interface FriendListEvent {
-    data object BackClicked : FriendListEvent
     data object AddFriendClicked : FriendListEvent
     data object RetryClicked : FriendListEvent
     data class QueryChanged(val query: String) : FriendListEvent
