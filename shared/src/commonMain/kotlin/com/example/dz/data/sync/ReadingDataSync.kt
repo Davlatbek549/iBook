@@ -24,6 +24,7 @@ import kotlin.uuid.Uuid
  * device snapshot. Mutations are saved before any network work; cancelled/failed requests remain
  * pending. The server's present contract resolves concurrent edits by last successful upload.
  * The mutex also guards auth session changes so a queued write cannot use another user's token.
+ * A pass holds it for as long as the server takes, so [saved] reads past it under [rewriting].
  */
 class ReadingDataSync(
     private val api: ReadingDataApi,
@@ -31,19 +32,41 @@ class ReadingDataSync(
     private val library: LibraryLocalDataSource,
     private val collections: CollectionLocalDataSource,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    /** Where the database work runs. Tests pass their own, with [remote], to control time. */
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Where the server's answers are read; see [runRemote]. */
+    private val remote: CoroutineDispatcher = Dispatchers.Default,
+    private val now: () -> Long = ::currentEpochMillis,
 ) {
     private val mutex = Mutex()
+
+    /**
+     * Held while the working cache is emptied and refilled: by a pass taking the server's copy,
+     * and by a change of account. That takes milliseconds and never waits on the network, so
+     * [saved] can wait for it where it cannot wait for [mutex]. Always taken inside [mutex],
+     * never the other way round.
+     */
+    private val rewriting = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
     private var scheduled: Job? = null
     private var lastSuccessUser: String? = null
     private var lastSuccessAt = 0L
 
+    /** An edit has been saved here and no pass has succeeded since. */
+    private var unsentEdits = false
+
+    /** Passes in a row that reached for the server and failed; they space out [keepInStep]'s retries. */
+    private var failedPasses = 0
+    private var lastFailedAt = 0L
+
     suspend fun <T> sessionChange(block: suspend () -> T): T = mutex.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             // Claim legacy data before logout/login changes the identity used to label it.
             local.getUserId()?.let { prepare(it) }
             val result = block()
             local.getUserId()?.let { prepare(it) }
+            // Another account's failures say nothing about this one's connection.
+            failedPasses = 0
             result
         }
     }
@@ -55,9 +78,9 @@ class ReadingDataSync(
     private fun save(user: String, state: SyncState) = local.saveSetting(key(user), json.encodeToString(state))
 
     /** SQLite is the active account's working cache; snapshots/outboxes survive account switches. */
-    private fun prepare(user: String): SyncState {
+    private suspend fun prepare(user: String): SyncState = rewriting.withLock {
         val owner = local.getSetting(OWNER)
-        if (owner == user) return read(user)
+        if (owner == user) return@withLock read(user)
         if (owner.isNotEmpty()) {
             save(owner, snapshot(read(owner)))
             library.removeAll()
@@ -77,7 +100,7 @@ class ReadingDataSync(
         }
         save(user, state)
         local.saveSetting(OWNER, user)
-        return state
+        state
     }
 
     private fun snapshot(state: SyncState) = state.copy(
@@ -100,12 +123,29 @@ class ReadingDataSync(
     }
 
     suspend fun <T> cached(block: suspend () -> T): AppResult<T> = mutex.withLock {
-        withContext(Dispatchers.IO) {
+        withContext(io) {
             val user = local.getUserId() ?: return@withContext AppResult.Error(AppError.Unauthorized)
             prepare(user)
             AppResult.Success(block())
         }
     }
+
+    /**
+     * What [cached] reads, without waiting for a pass that is still waiting on the server.
+     *
+     * [cached] queues behind every pass, and each pass can wait up to 8 s for the server. With
+     * the server asleep, Home's Keep going card waited behind three passes in a row, 23 s, for a
+     * book this device already had. This reads what is here now. It waits only while
+     * [rewriting] is held. Until the cache belongs to the signed-in account, it falls back to
+     * [cached], which settles that first.
+     */
+    suspend fun <T> saved(block: suspend () -> T): AppResult<T> =
+        rewriting.withLock {
+            withContext<AppResult<T>?>(io) {
+                val user = local.getUserId() ?: return@withContext AppResult.Error(AppError.Unauthorized)
+                if (local.getSetting(OWNER) == user) AppResult.Success(block()) else null
+            }
+        } ?: cached(block)
 
     suspend fun add(book: Book): AppResult<Unit> = mutate { state ->
         if (library.getLibraryBook(book.id) != null) state else {
@@ -116,7 +156,7 @@ class ReadingDataSync(
 
     suspend fun progress(bookId: String, percent: Int): AppResult<Unit> = mutate { state ->
         if (library.getLibraryBook(bookId) == null) state else {
-            library.updateProgress(bookId, percent.coerceIn(0, 100))
+            library.updateProgress(bookId, percent.coerceIn(0, 100), readAt = now())
             state.copy(progress = state.progress + (bookId to percent.coerceIn(0, 100)))
         }
     }
@@ -144,9 +184,9 @@ class ReadingDataSync(
 
     private suspend fun mutate(edit: (SyncState) -> SyncState): AppResult<Unit> {
         val result = mutex.withLock {
-            withContext(Dispatchers.IO) {
+            withContext(io) {
                 val user = local.getUserId() ?: return@withContext AppResult.Error(AppError.Unauthorized)
-                lastSuccessAt = 0L
+                unsentEdits = true
                 val state = edit(prepare(user))
                 save(user, snapshot(state))
                 AppResult.Success(Unit)
@@ -157,18 +197,61 @@ class ReadingDataSync(
     }
 
     fun requestSync() {
-        // Coalesce page turns. A regular foreground pass also retries interrupted/offline work.
+        // Coalesce page turns. If this pass fails, keepInStep retries it.
         if (scheduled?.isActive == true) return
         scheduled = scope.launch { delay(500); syncNow() }
     }
 
-    suspend fun syncNow(force: Boolean = true): AppResult<Unit> = mutex.withLock {
-        withContext(Dispatchers.IO) {
+    /**
+     * Keeps this device in step with the server for as long as it runs. The app runs it while it
+     * is in front and cancels it when the app goes to the background.
+     *
+     * It syncs once on coming forward. After that a pass runs only when [isDue] has a reason for
+     * one. Edits send themselves (see [requestSync]), and every screen that shows the shelves
+     * fetches them as it opens. So this pass is a safety net: it retries an upload that failed,
+     * and every [REFRESH_MILLIS] it picks up changes made on another device. It used to fetch
+     * the whole library and every collection each 30 seconds, nothing changed or not: about 240
+     * requests an hour from a phone left open on one screen. Between passes it only looks at
+     * the clock.
+     */
+    suspend fun keepInStep(): Nothing {
+        syncNow(force = false)
+        while (true) {
+            delay(CHECK_MILLIS)
+            pass { user -> isDue(user) }
+        }
+    }
+
+    /**
+     * Why [keepInStep] would reach for the server, if at all. After a failed pass the wait
+     * starts at [RETRY_FIRST_MILLIS] and doubles each time, up to [REFRESH_MILLIS]. A phone
+     * that is offline, or a server that is down, then gets a few tries an hour instead of 120.
+     */
+    private fun isDue(user: String): Boolean {
+        val now = now()
+        return when {
+            failedPasses > 0 -> now - lastFailedAt >= retryDelay(failedPasses)
+            unsentEdits || lastSuccessUser != user -> true
+            else -> now - lastSuccessAt >= REFRESH_MILLIS
+        }
+    }
+
+    private fun retryDelay(failures: Int): Long =
+        (RETRY_FIRST_MILLIS shl (failures - 1).coerceAtMost(10)).coerceAtMost(REFRESH_MILLIS)
+
+    suspend fun syncNow(force: Boolean = true): AppResult<Unit> =
+        pass { user -> force || unsentEdits || lastSuccessUser != user || now() - lastSuccessAt >= 2_000 }
+            ?: AppResult.Success(Unit)
+
+    /**
+     * One exchange with the server: send what is waiting, then take its copy. Returns null, and
+     * sends nothing, when [wanted] says there is no reason to.
+     */
+    private suspend fun pass(wanted: (user: String) -> Boolean): AppResult<Unit>? = mutex.withLock {
+        withContext(io) {
             val user = local.getUserId() ?: return@withContext AppResult.Error(AppError.Unauthorized)
             if (!local.isEmailVerified()) return@withContext AppResult.Error(AppError.Unauthorized)
-            if (!force && lastSuccessUser == user && currentEpochMillis() - lastSuccessAt < 2_000) {
-                return@withContext AppResult.Success(Unit)
-            }
+            if (!wanted(user)) return@withContext null
             var state = snapshot(prepare(user))
             // Downloads can insert shelf rows directly. Discover those without re-uploading
             // previously synchronized rows removed on another device.
@@ -176,7 +259,7 @@ class ReadingDataSync(
                 (state.books.map { it.book.id }.toSet() - state.knownBooks))
             save(user, state)
             withTimeoutOrNull(8_000) {
-                runRemote {
+                runRemote(remote) {
                     val remoteBooks = api.library().associateBy { it.book.id }.toMutableMap()
                     for (id in state.newBooks) {
                         val entry = state.books.firstOrNull { it.book.id == id } ?: continue
@@ -187,11 +270,16 @@ class ReadingDataSync(
                         state = state.copy(newBooks = state.newBooks - id, knownBooks = state.knownBooks + id)
                         save(user, state)
                     }
-                    for ((id, percent) in state.progress) {
+                    // The server stamps each book read as its update arrives. Sent oldest read
+                    // first, books read offline keep their order there, and the last one read
+                    // stays Keep going on every device.
+                    val waiting = state.progress.entries.sortedBy { (id, _) ->
+                        state.books.firstOrNull { it.book.id == id }?.lastReadAt ?: 0L
+                    }
+                    for ((id, percent) in waiting) {
                         val entry = state.books.firstOrNull { it.book.id == id } ?: continue
                         if (id !in remoteBooks) api.saveBook(entry)
-                        api.progress(id, percent)
-                        remoteBooks[id] = (remoteBooks[id] ?: entry).copy(progressPercent = percent)
+                        remoteBooks[id] = api.progress(id, percent)
                         state = state.copy(progress = state.progress - id)
                         save(user, state)
                     }
@@ -203,7 +291,7 @@ class ReadingDataSync(
                     state = state.copy(books = merged, knownBooks = remoteBooks.keys,
                         downloads = state.downloads.filterKeys { it in remoteBooks })
                     save(user, state)
-                    restore(state)
+                    rewriting.withLock { restore(state) }
 
                     val remoteCollections = api.collections().associateBy { it.id }.toMutableMap()
                     for (id in state.deletedCollections) {
@@ -228,12 +316,17 @@ class ReadingDataSync(
                         remote.copy(colorIndex = cached?.colorIndex ?: 0, isShared = cached?.isShared ?: false)
                     })
                     save(user, state)
-                    restore(state)
+                    rewriting.withLock { restore(state) }
                 }
             }.let { result ->
                 if (result is AppResult.Success) {
                     lastSuccessUser = user
-                    lastSuccessAt = currentEpochMillis()
+                    lastSuccessAt = now()
+                    unsentEdits = false
+                    failedPasses = 0
+                } else {
+                    failedPasses++
+                    lastFailedAt = now()
                 }
                 result ?: AppResult.Error(AppError.Timeout)
             }
@@ -242,6 +335,15 @@ class ReadingDataSync(
 
     companion object {
         const val OWNER = "reading_sync_owner"
+
+        /** How often [keepInStep] looks at the clock. Looking costs nothing; a pass is two requests. */
+        const val CHECK_MILLIS = 30_000L
+
+        /** How long [keepInStep] goes without a pass while nothing is waiting to be sent. */
+        const val REFRESH_MILLIS = 5 * 60_000L
+
+        /** The first retry after a failed pass; each failure in a row doubles it. */
+        const val RETRY_FIRST_MILLIS = 30_000L
     }
 }
 

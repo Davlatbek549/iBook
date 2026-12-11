@@ -127,6 +127,7 @@ class PrePurchaseViewModel(
             PrePurchaseEvent.AuthorClicked ->
                 _uiState.value.authorId?.let { authorId -> emitEffect(PrePurchaseEffect.NavigateToAuthor(authorId)) }
             is PrePurchaseEvent.RelatedBookClicked -> emitEffect(PrePurchaseEffect.NavigateToBook(event.bookId))
+            PrePurchaseEvent.RetryClicked -> if (!_uiState.value.isLoading) load(bookId)
         }
     }
 
@@ -150,11 +151,11 @@ class PrePurchaseViewModel(
 
     private fun load(bookId: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, loadError = null) }
             when (val result = getBookDetails(bookId)) {
                 is AppResult.Success -> loadRelated(result.data)
                 is AppResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.error.toPresentationMessage())
+                    it.copy(isLoading = false, loadError = result.error.toPresentationMessage())
                 }
             }
         }

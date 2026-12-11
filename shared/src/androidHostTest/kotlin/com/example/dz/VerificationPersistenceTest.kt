@@ -78,7 +78,7 @@ class VerificationPersistenceTest {
 
     /** What a relaunch would open on, given what is in the store now. */
     private suspend fun reopen(repository: RemoteAuthRepository, local: LocalDataSourceImpl) =
-        SplashViewModel(GetCurrentUserUseCase(repository), local).effects.first()
+        SplashViewModel(GetCurrentUserUseCase(repository), local, noCatalogueWarmUp()).effects.first()
 
     @Test
     fun `a verified account signs in and reopens on home`() = runTest(dispatcher) {

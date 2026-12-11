@@ -12,7 +12,9 @@ CREATE TABLE library_book (
     download_path TEXT,
     is_favorite INTEGER NOT NULL DEFAULT 0,
     page_count INTEGER,
-    added_at INTEGER NOT NULL
+    added_at INTEGER NOT NULL,
+    -- Epoch millis of the last progress saved, here or on another device. Null until first read.
+    last_read_at INTEGER
 );
 
 selectAll:
@@ -21,20 +23,22 @@ SELECT * FROM library_book ORDER BY added_at DESC;
 selectById:
 SELECT * FROM library_book WHERE id = ?;
 
+-- The book read most recently. SQLite puts nulls last in a descending sort, so a book with
+-- progress but no read time (saved before read times were kept) comes after every book that has one.
 selectContinueReading:
 SELECT * FROM library_book
 WHERE progress_percent > 0 AND progress_percent < 100
-ORDER BY added_at DESC
+ORDER BY last_read_at DESC, added_at DESC
 LIMIT 1;
 
 upsert:
 INSERT OR REPLACE INTO library_book(
     id, title, author, cover_url, description, text_url,
-    is_free, progress_percent, is_downloaded, is_favorite, page_count, added_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    is_free, progress_percent, is_downloaded, is_favorite, page_count, added_at, last_read_at
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateProgress:
-UPDATE library_book SET progress_percent = ? WHERE id = ?;
+UPDATE library_book SET progress_percent = ?, last_read_at = ? WHERE id = ?;
 
 setDownloaded:
 UPDATE library_book SET is_downloaded = ? WHERE id = ?;

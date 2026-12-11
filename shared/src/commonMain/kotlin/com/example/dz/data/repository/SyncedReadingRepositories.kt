@@ -27,6 +27,8 @@ class SyncedLibraryRepository(
         val cached = sync.cached { local.getContinueReading() }
         return if (remote is AppResult.Error && cached is AppResult.Success && cached.data == null) remote else cached
     }
+    override suspend fun getSavedLibraryBooks() = sync.saved { local.getLibraryBooks() }
+    override suspend fun getSavedContinueReading() = sync.saved { local.getContinueReading() }
     override suspend fun updateReadingProgress(bookId: String, progressPercent: Int): AppResult<ReadingProgress> =
         when (val result = sync.progress(bookId, progressPercent)) {
             is AppResult.Error -> result

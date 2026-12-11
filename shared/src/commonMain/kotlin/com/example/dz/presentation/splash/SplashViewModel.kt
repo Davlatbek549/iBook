@@ -6,6 +6,7 @@ import com.example.dz.core.result.AppResult
 import com.example.dz.data.local.LocalDataSource
 import com.example.dz.domain.model.User
 import com.example.dz.domain.usecase.auth.GetCurrentUserUseCase
+import com.example.dz.domain.usecase.book.WarmUpHomeCatalogueUseCase
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -27,10 +28,14 @@ private const val SPLASH_MINIMUM_MILLIS = 1600L
  * - a restored session whose address was never proved → the code screen;
  * - no session → onboarding, or straight past it to sign-in if it has already been seen
  *   (see [LocalDataSource.isOnboardingCompleted]).
+ *
+ * It also starts Home's catalogue on its way, and does not wait for it: the splash plays for
+ * [SPLASH_MINIMUM_MILLIS] whatever happens, and that time is a head start for Home's shelves.
  */
 class SplashViewModel(
     private val getCurrentUser: GetCurrentUserUseCase,
     private val localDataSource: LocalDataSource,
+    private val warmUpHomeCatalogue: WarmUpHomeCatalogueUseCase,
 ) : ViewModel() {
 
     /**
@@ -41,6 +46,8 @@ class SplashViewModel(
     val effects = _effects.asSharedFlow()
 
     init {
+        // Its own launch, so nothing below waits on it. The requests outlive this screen.
+        viewModelScope.launch { warmUpHomeCatalogue() }
         viewModelScope.launch {
             val session = async { getCurrentUser() }
             delay(SPLASH_MINIMUM_MILLIS)

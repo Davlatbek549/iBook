@@ -61,7 +61,7 @@ class UnverifiedRelaunchTest {
     }
 
     private fun splashFor(user: User?) =
-        SplashViewModel(GetCurrentUserUseCase(StoredSession(user)), FakeLocalDataSource())
+        SplashViewModel(GetCurrentUserUseCase(StoredSession(user)), FakeLocalDataSource(), noCatalogueWarmUp())
 
     private fun user(verified: Boolean) = User(
         id = "u-1",

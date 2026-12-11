@@ -6,6 +6,7 @@ import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.network.sockets.SocketTimeoutException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.ResponseException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -37,10 +38,14 @@ class FriendRequestBackendException(val reason: AppError.FriendRequestReason) : 
  * and callers ask from a view model on the main thread. A page of search results, a book's
  * details, a whole book's text — each was parsed on the thread that draws the screen. This is
  * the one place every response passes through, so it is the one place that has to move.
+ * Tests on a virtual clock pass their own [dispatcher] so the call stays on that clock.
  */
-suspend fun <T> runRemote(block: suspend () -> T): AppResult<T> =
+suspend fun <T> runRemote(
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    block: suspend () -> T,
+): AppResult<T> =
     try {
-        AppResult.Success(withContext(Dispatchers.Default) { block() })
+        AppResult.Success(withContext(dispatcher) { block() })
     } catch (error: AuthBackendException) {
         AppResult.Error(AppError.Auth(error.reason))
     } catch (error: ProfileBackendException) {

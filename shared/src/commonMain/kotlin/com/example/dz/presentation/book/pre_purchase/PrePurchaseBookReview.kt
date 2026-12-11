@@ -47,6 +47,7 @@ import com.example.dz.designsystem.theme.OrganicShape
 import com.example.dz.designsystem.theme.organicBodyFontFamily
 import com.example.dz.designsystem.theme.organicHeadingFontFamily
 import com.example.dz.presentation.common.uniqueLazyKeys
+import com.example.dz.presentation.social.common.SocialErrorCard
 import dz.shared.generated.resources.Res
 import dz.shared.generated.resources.book_about_duration
 import dz.shared.generated.resources.book_continue_reading
@@ -93,6 +94,15 @@ fun PrePurchaseScreen(
 
     if (uiState.isLoading) {
         BookDetailSkeleton(modifier = modifier, onBack = { onEvent(PrePurchaseEvent.BackClicked) })
+        return
+    }
+    uiState.loadError?.let { message ->
+        BookDetailError(
+            message = message,
+            onBack = { onEvent(PrePurchaseEvent.BackClicked) },
+            onRetry = { onEvent(PrePurchaseEvent.RetryClicked) },
+            modifier = modifier,
+        )
         return
     }
 
@@ -240,6 +250,35 @@ fun PrePurchaseScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The book could not be loaded. Without its record there is nothing true to put on the page, so
+ * the page says so and offers to ask again, with the way back still where it always is.
+ */
+@Composable
+private fun BookDetailError(
+    message: String,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OrganicScreen(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ORGANIC_GUTTER)
+                .padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            OrganicCircleIconButton(
+                icon = OrganicIcons.ChevronLeft,
+                onClick = onBack,
+                contentDescription = stringResource(Res.string.nav_back),
+            )
+            SocialErrorCard(message = message, onRetry = onRetry)
         }
     }
 }

@@ -63,6 +63,8 @@ import com.example.dz.presentation.payment.purchase_history.PurchaseHistoryViewM
 import com.example.dz.data.repository.RemoteNotificationRepository
 import com.example.dz.data.repository.RemoteAuthRepository
 import com.example.dz.data.repository.RemoteBookRepository
+import com.example.dz.data.repository.LocalHomeCatalogueRepository
+import com.example.dz.domain.repository.HomeCatalogueRepository
 import com.example.dz.data.repository.RemoteSocialRepository
 import com.example.dz.data.repository.UserRepositoryImpl
 import com.example.dz.domain.repository.AuthRepository
@@ -96,6 +98,7 @@ import com.example.dz.domain.usecase.book.GetBookContentUseCase
 import com.example.dz.domain.usecase.book.GetBookDetailsUseCase
 import com.example.dz.domain.usecase.book.GetBookRatingsUseCase
 import com.example.dz.domain.usecase.book.GetBooksByCategoryUseCase
+import com.example.dz.domain.usecase.book.WarmUpHomeCatalogueUseCase
 import com.example.dz.domain.usecase.book.GetCategoriesUseCase
 import com.example.dz.domain.usecase.book.GetCategoryBookCountUseCase
 import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
@@ -250,6 +253,7 @@ val coreModule = module {
     single<GutendexApi> { KtorGutendexApi(get()) }
     single<OpenLibraryApi> { KtorOpenLibraryApi(get()) }
     single<BookRepository> { RemoteBookRepository(get(), get(), get()) }
+    single<HomeCatalogueRepository> { LocalHomeCatalogueRepository(get()) }
     single<LibraryRepository> { SyncedLibraryRepository(get(), get()) }
     single<GoalRepository> { LocalGoalRepository(get()) }
     single<ReaderPreferencesRepository> { LocalReaderPreferencesRepository(get()) }
@@ -285,6 +289,7 @@ val coreModule = module {
     factory { SearchBooksUseCase(get()) }
     factory { GetHomeBooksUseCase(get()) }
     factory { GetBooksByCategoryUseCase(get()) }
+    factory { WarmUpHomeCatalogueUseCase(get()) }
     factory { GetBookDetailsUseCase(get()) }
     factory { GetBookRatingsUseCase(get()) }
     factory { GetMyReviewUseCase(get()) }
@@ -338,7 +343,7 @@ val coreModule = module {
         VerificationViewModel(email, purpose, accountJustCreated, get(), get(), get(), get(), get(), get())
     }
     factory { (email: String, code: String) -> NewPasswordViewModel(email, code, get()) }
-    factory { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+    factory { HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { LibraryViewModel(get(), get(), get(), get()) }
     factory { SearchViewModel(get(), get(), get(), get()) }
     factory { BrowseViewModel(get(), get()) }
@@ -357,7 +362,7 @@ val coreModule = module {
 
     factory { NotificationsViewModel(get(), get()) }
 
-    factory { SplashViewModel(get(), get()) }
+    factory { SplashViewModel(get(), get(), get()) }
     factory { OnboardingViewModel(get()) }
 
     factory { (bookId: String) -> PurchaseDetailsViewModel(bookId, get()) }

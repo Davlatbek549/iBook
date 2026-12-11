@@ -29,7 +29,9 @@ data class HomeUiState(
     val greeting: TimeOfDay = TimeOfDay.MORNING,
     /** Null while unknown or when nobody is reading — the card is hidden rather than showing zero. */
     val presence: HomePresence? = null,
+    /** True while the catalogue is still being asked for; the on-device sections do not wait on it. */
     val isLoading: Boolean = false,
+    /** Set only when the catalogue failed and there is nothing, fresh or saved, to show in its place. */
     val errorMessage: String? = null
 )
 

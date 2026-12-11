@@ -1,0 +1,3 @@
+-- v5 -> v6: when each book was last read. Keep going used to show the book added to the shelf most
+-- recently, so reading an older book never brought it back to the top of Home.
+ALTER TABLE library_book ADD COLUMN last_read_at INTEGER;

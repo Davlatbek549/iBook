@@ -1,5 +1,6 @@
 package com.example.dz.data.local
 
+import com.example.dz.core.time.currentEpochMillis
 import com.example.dz.database.DzDatabase
 import com.example.dz.database.Library_book
 import com.example.dz.domain.model.Author
@@ -37,12 +38,14 @@ class LibraryLocalDataSource(database: DzDatabase) {
             is_downloaded = libraryBook.isDownloaded.toLong(),
             is_favorite = libraryBook.isFavorite.toLong(),
             page_count = book.pageCount?.toLong(),
-            added_at = addedAt
+            added_at = addedAt,
+            last_read_at = libraryBook.lastReadAt
         )
     }
 
-    fun updateProgress(bookId: String, progressPercent: Int) {
-        queries.updateProgress(progressPercent.toLong(), bookId)
+    /** Saves how far through the book the reader is, and that they read it at [readAt]. */
+    fun updateProgress(bookId: String, progressPercent: Int, readAt: Long = currentEpochMillis()) {
+        queries.updateProgress(progressPercent.toLong(), readAt, bookId)
     }
 
     fun setDownloaded(bookId: String, downloaded: Boolean) {
@@ -92,7 +95,8 @@ private fun Library_book.toLibraryBook(): LibraryBook =
         ),
         progressPercent = progress_percent.toInt(),
         isDownloaded = is_downloaded.toBoolean(),
-        isFavorite = is_favorite.toBoolean()
+        isFavorite = is_favorite.toBoolean(),
+        lastReadAt = last_read_at
     )
 
 private fun Boolean.toLong(): Long = if (this) 1L else 0L
