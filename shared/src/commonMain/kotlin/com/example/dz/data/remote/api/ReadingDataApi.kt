@@ -10,12 +10,14 @@ import io.ktor.client.plugins.expectSuccess
 import io.ktor.client.request.*
 import io.ktor.http.*
 import kotlinx.serialization.Serializable
+import kotlin.time.Instant
 
 /** The existing dz-server contract. Download locations are deliberately never sent. */
 interface ReadingDataApi {
     suspend fun library(): List<LibraryBook>
     suspend fun saveBook(book: LibraryBook)
-    suspend fun progress(bookId: String, percent: Int)
+    /** Saves how far through the book the reader is. Returns the server's copy, which says when it was read. */
+    suspend fun progress(bookId: String, percent: Int): LibraryBook
     suspend fun collections(): List<Collection>
     suspend fun saveCollection(collection: Collection)
     suspend fun deleteCollection(id: String)
@@ -32,12 +34,11 @@ class KtorReadingDataApi(private val client: HttpClient, private val baseUrl: St
         }
     }
 
-    override suspend fun progress(bookId: String, percent: Int) {
+    override suspend fun progress(bookId: String, percent: Int) =
         client.patch("$baseUrl/library/books/${bookId.encodeURLPathPart()}") {
             contentType(ContentType.Application.Json)
             setBody(ProgressRequest(percent))
-        }
-    }
+        }.body<BookSnapshot>().domain()
 
     override suspend fun collections() = client.get("$baseUrl/collections")
         .body<CollectionsResponse>().collections.map { it.domain() }
@@ -73,9 +74,12 @@ class KtorReadingDataApi(private val client: HttpClient, private val baseUrl: St
     val isFavorite: Boolean = false,
     val progressPercent: Int = 0,
     val bookId: String = "",
+    /** Set by the server on every progress update. Only read: [from] never sends one. */
+    val lastReadAt: Instant? = null,
 ) {
     fun domain() = LibraryBook(Book(bookId, title, authors(author), coverUrl, description,
-        isFree = isFree, textUrl = textUrl), progressPercent, isFavorite = isFavorite)
+        isFree = isFree, textUrl = textUrl), progressPercent, isFavorite = isFavorite,
+        lastReadAt = lastReadAt?.toEpochMilliseconds())
 
     companion object {
         fun from(entry: LibraryBook) = with(entry.book) {

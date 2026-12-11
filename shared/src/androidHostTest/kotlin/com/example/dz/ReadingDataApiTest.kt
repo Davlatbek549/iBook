@@ -28,24 +28,35 @@ class ReadingDataApiTest {
                 request.method == HttpMethod.Delete -> return@MockEngine respond("", HttpStatusCode.NotFound)
                 else -> {
                     requests += request.url.encodedPath to Json.parseToJsonElement((request.body as TextContent).text).jsonObject
-                    "{}"
+                    // dz-server answers a progress update with the book, stamped read. Java writes
+                    // the time to the microsecond.
+                    if (request.method == HttpMethod.Patch) {
+                        """{"bookId":"gutenberg-1","title":"Book","author":null,"coverUrl":null,"description":null,"textUrl":null,"isFree":true,"isFavorite":false,"progressPercent":51,"addedAt":"2026-10-22T00:00:00Z","lastReadAt":"2026-12-08T09:30:00.123456Z"}"""
+                    } else {
+                        "{}"
+                    }
                 }
             }
             respond(response, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         createAuthHttpClient(local, ApiConfig("https://example.com/api/v1"), engine).use { client ->
             val api = KtorReadingDataApi(client, "https://example.com/api/v1")
-            assertEquals(42, api.library().single().progressPercent)
+            val listed = api.library().single()
+            assertEquals(42, listed.progressPercent)
+            assertNull(listed.lastReadAt)
             assertEquals("gutenberg-1", api.collections().single().books.single().id)
             val book = Book("gutenberg-1", "Book", isFree = true)
             api.saveBook(LibraryBook(book, 25, isDownloaded = true))
-            api.progress(book.id, 51)
+            val read = api.progress(book.id, 51)
+            assertEquals(51, read.progressPercent)
+            assertEquals(kotlin.time.Instant.parse("2026-12-08T09:30:00.123Z").toEpochMilliseconds(), read.lastReadAt)
             api.saveCollection(Collection("shelf", "Shelf", books = listOf(book), colorIndex = 3, isShared = true))
             api.deleteCollection("already-removed")
         }
         assertEquals("/api/v1/library/books/gutenberg-1", requests[0].first)
         assertFalse("isDownloaded" in requests[0].second)
         assertFalse("downloadPath" in requests[0].second)
+        assertFalse("lastReadAt" in requests[0].second, "the server sets it; the app never sends one")
         assertEquals(25, requests[0].second.getValue("progressPercent").jsonPrimitive.int)
         assertEquals(setOf("progressPercent"), requests[1].second.keys)
         assertFalse("colorIndex" in requests[2].second)

@@ -98,6 +98,7 @@ import com.example.dz.domain.usecase.book.GetBookContentUseCase
 import com.example.dz.domain.usecase.book.GetBookDetailsUseCase
 import com.example.dz.domain.usecase.book.GetBookRatingsUseCase
 import com.example.dz.domain.usecase.book.GetBooksByCategoryUseCase
+import com.example.dz.domain.usecase.book.WarmUpHomeCatalogueUseCase
 import com.example.dz.domain.usecase.book.GetCategoriesUseCase
 import com.example.dz.domain.usecase.book.GetCategoryBookCountUseCase
 import com.example.dz.domain.usecase.book.GetHomeBooksUseCase
@@ -288,6 +289,7 @@ val coreModule = module {
     factory { SearchBooksUseCase(get()) }
     factory { GetHomeBooksUseCase(get()) }
     factory { GetBooksByCategoryUseCase(get()) }
+    factory { WarmUpHomeCatalogueUseCase(get()) }
     factory { GetBookDetailsUseCase(get()) }
     factory { GetBookRatingsUseCase(get()) }
     factory { GetMyReviewUseCase(get()) }
@@ -360,7 +362,7 @@ val coreModule = module {
 
     factory { NotificationsViewModel(get(), get()) }
 
-    factory { SplashViewModel(get(), get()) }
+    factory { SplashViewModel(get(), get(), get()) }
     factory { OnboardingViewModel(get()) }
 
     factory { (bookId: String) -> PurchaseDetailsViewModel(bookId, get()) }

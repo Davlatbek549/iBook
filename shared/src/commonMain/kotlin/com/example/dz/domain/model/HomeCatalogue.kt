@@ -14,7 +14,15 @@ data class HomeCatalogue(
     val books: List<Book> = emptyList(),
     /** The genre shelves, in the order Home shows them. */
     val shelves: List<HomeCatalogueShelf> = emptyList(),
-)
+) {
+    companion object {
+        /**
+         * Genre carousels on Home: enough to browse, few enough that Home still opens quickly.
+         * Each is its own slow request; the genre tiles below carry the rest.
+         */
+        const val SHELF_COUNT = 3
+    }
+}
 
 @Serializable
 data class HomeCatalogueShelf(

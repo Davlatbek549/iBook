@@ -112,11 +112,31 @@ class HomeViewModelTest {
         }
     }
 
-    private class Shelf(var continueReading: LibraryBook? = null) : LibraryRepository {
+    /**
+     * The reading shelf. [saved] is what this device holds; the full reads answer [fromServer]
+     * instead, once [serverGate] lets them, as a sync with a sleeping server would.
+     */
+    private class Shelf(
+        var saved: LibraryBook? = null,
+        var fromServer: AppResult<LibraryBook?> = AppResult.Success(saved),
+    ) : LibraryRepository {
+        var serverGate: CompletableDeferred<Unit>? = null
+
+        /** The rest of the library, in the order it was added. */
+        var others: List<LibraryBook> = emptyList()
+
         override suspend fun add(book: Book): AppResult<Unit> = error("unused")
         override suspend fun getLibraryBooks(): AppResult<List<LibraryBook>> =
-            AppResult.Success(listOfNotNull(continueReading))
-        override suspend fun getContinueReading(): AppResult<LibraryBook?> = AppResult.Success(continueReading)
+            when (val current = getContinueReading()) {
+                is AppResult.Success -> AppResult.Success(listOfNotNull(current.data) + others)
+                is AppResult.Error -> current
+            }
+        override suspend fun getContinueReading(): AppResult<LibraryBook?> {
+            serverGate?.await()
+            return fromServer
+        }
+        override suspend fun getSavedLibraryBooks(): AppResult<List<LibraryBook>> = AppResult.Success(listOfNotNull(saved) + others)
+        override suspend fun getSavedContinueReading(): AppResult<LibraryBook?> = AppResult.Success(saved)
         override suspend fun updateReadingProgress(bookId: String, progressPercent: Int): AppResult<ReadingProgress> =
             error("unused")
     }
@@ -127,12 +147,11 @@ class HomeViewModelTest {
         override suspend fun recordSession(bookId: String, seconds: Long): AppResult<Unit> = AppResult.Success(Unit)
     }
 
-    private fun viewModel(catalogue: Catalogue, saved: SavedCatalogue): HomeViewModel {
+    private fun viewModel(catalogue: Catalogue, saved: SavedCatalogue, shelf: Shelf = Shelf()): HomeViewModel {
         val local = FakeLocalDataSource().apply {
             saveUserSession("u1", "Amelia Hart", "amelia@hart.co", "access", "refresh", true)
         }
         val users = UserRepositoryImpl(local)
-        val shelf = Shelf()
         return HomeViewModel(
             getHomeBooks = GetHomeBooksUseCase(catalogue),
             getContinueReading = GetContinueReadingUseCase(shelf),
@@ -155,6 +174,50 @@ class HomeViewModelTest {
         ),
         categories = listOf(fiction, fantasy, scienceFiction, Category("history", "History")),
     )
+
+    @Test
+    fun `Keep going shows the saved book before the server answers, then takes the server's`() = runTest(dispatcher) {
+        val moby = Book(id = "gutenberg-2701", title = "Moby Dick")
+        val shelf = Shelf(
+            saved = LibraryBook(moby, progressPercent = 1),
+            fromServer = AppResult.Success(LibraryBook(moby, progressPercent = 40)),
+        ).apply { serverGate = CompletableDeferred() }
+        val vm = viewModel(catalogue(), SavedCatalogue(), shelf)
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.continueReading?.progressPercent, "the server has not answered")
+
+        shelf.serverGate!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(40, vm.uiState.value.continueReading?.progressPercent, "read 40% on another phone")
+    }
+
+    @Test
+    fun `Your shelf puts the book read most recently first, then books never read`() = runTest(dispatcher) {
+        fun book(id: String, readAt: Long?) =
+            LibraryBook(Book(id = id, title = id), progressPercent = 30, lastReadAt = readAt)
+        val shelf = Shelf(saved = book("reading-now", readAt = 500)).apply {
+            // Added newest first, the way the library lists them.
+            others = listOf(book("added-last", readAt = 100), book("never-timed", readAt = null),
+                book("read-yesterday", readAt = 300), book("finished", readAt = 400).copy(progressPercent = 100))
+        }
+        val vm = viewModel(catalogue(), SavedCatalogue(), shelf)
+        advanceUntilIdle()
+
+        assertEquals("reading-now", vm.uiState.value.continueReading?.book?.id)
+        assertEquals(listOf("read-yesterday", "added-last", "never-timed"), vm.uiState.value.shelf.map { it.book.id })
+    }
+
+    @Test
+    fun `a server that cannot be reached leaves the saved Keep going card in place`() = runTest(dispatcher) {
+        val moby = LibraryBook(Book(id = "gutenberg-2701", title = "Moby Dick"), progressPercent = 12)
+        val shelf = Shelf(saved = moby, fromServer = AppResult.Error(AppError.Timeout))
+        val vm = viewModel(catalogue(), SavedCatalogue(), shelf)
+        advanceUntilIdle()
+
+        assertEquals(moby, vm.uiState.value.continueReading)
+    }
 
     @Test
     fun `Picked for you shows without waiting for a slow genre shelf`() = runTest(dispatcher) {

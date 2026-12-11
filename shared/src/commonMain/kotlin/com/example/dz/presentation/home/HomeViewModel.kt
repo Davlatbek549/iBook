@@ -11,6 +11,7 @@ import com.example.dz.domain.model.Category
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.HomeCatalogue
 import com.example.dz.domain.model.HomeCatalogueShelf
+import com.example.dz.domain.model.LibraryBook
 import com.example.dz.domain.repository.HomeCatalogueRepository
 import com.example.dz.domain.usecase.book.GetBooksByCategoryUseCase
 import com.example.dz.domain.usecase.book.GetCategoriesUseCase
@@ -82,6 +83,9 @@ class HomeViewModel(
      * sometimes does not answer at all. Now the on-device sections come first, the catalogue
      * this device last showed comes next (see [HomeCatalogueRepository]), and each fresh answer
      * replaces its own section when it lands. An answer that fails leaves what is there alone.
+     *
+     * The splash has usually asked for the catalogue already, so these asks join requests that
+     * have had a head start, or find their answers waiting.
      */
     private fun load() {
         refreshLocal()
@@ -107,9 +111,7 @@ class HomeViewModel(
                         is AppResult.Error -> booksError = result.error
                     }
                 }
-                // Only the first few genres get a carousel: each is its own slow request, and the
-                // tiles below carry the rest.
-                categories.take(CATEGORY_SHELF_COUNT).forEach { category ->
+                categories.take(HomeCatalogue.SHELF_COUNT).forEach { category ->
                     launch {
                         when (val result = getBooksByCategory(category.id)) {
                             is AppResult.Success -> {
@@ -218,16 +220,30 @@ class HomeViewModel(
             _uiState.update { it.copy(goal = goal ?: it.goal) }
         }
         launch {
-            // Both go through the reading sync, which may ask the server first.
+            // What this device has saved goes up first. The full reads bring in the server's copy
+            // before they answer. With the server asleep, the Keep going card used to take 23 s
+            // to appear, although the book had been saved here all along.
+            showReading(getContinueReading(waitForServer = false), getLibraryBooks(waitForServer = false))
             val continueReadingAsync = async { getContinueReading() }
             val libraryAsync = async { getLibraryBooks() }
-            val continueReading = (continueReadingAsync.await() as? AppResult.Success)?.data
+            showReading(continueReadingAsync.await(), libraryAsync.await())
+        }
+    }
+
+    /**
+     * The Keep going card and the part-read shelf. A read that failed leaves what is shown in
+     * place: the saved copy is better than an empty Home because the server could not be reached.
+     */
+    private fun showReading(current: AppResult<LibraryBook?>, library: AppResult<List<LibraryBook>>) {
+        _uiState.update { state ->
+            val continueReading = if (current is AppResult.Success) current.data else state.continueReading
             // Part-read books, minus whichever one the Keep going card already has. Showing the
-            // same book twice, a card apart, reads as a bug rather than as emphasis.
-            val shelf = (libraryAsync.await() as? AppResult.Success)?.data
-                .orEmpty()
+            // same book twice, a card apart, reads as a bug rather than as emphasis. The one read
+            // most recently comes first; books never read keep the library's order, at the end.
+            val shelf = ((library as? AppResult.Success)?.data ?: state.shelf)
                 .filter { it.progressPercent in 1..99 && it.book.id != continueReading?.book?.id }
-            _uiState.update { it.copy(continueReading = continueReading, shelf = shelf) }
+                .sortedByDescending { it.lastReadAt ?: Long.MIN_VALUE }
+            state.copy(continueReading = continueReading, shelf = shelf)
         }
     }
 
@@ -254,9 +270,6 @@ class HomeViewModel(
 
     private companion object {
         const val DEFAULT_BOOK_ID = "current-book"
-
-        /** Three genre carousels: enough to browse, few enough that Home still opens quickly. */
-        const val CATEGORY_SHELF_COUNT = 3
         const val SHELF_BOOK_COUNT = 10
     }
 }

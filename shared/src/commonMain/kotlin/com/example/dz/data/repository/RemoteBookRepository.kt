@@ -2,6 +2,7 @@ package com.example.dz.data.repository
 
 import com.example.dz.core.error.AppError
 import com.example.dz.core.result.AppResult
+import com.example.dz.core.time.currentEpochMillis
 import com.example.dz.data.mapper.BookMapper
 import com.example.dz.data.remote.api.GutendexApi
 import com.example.dz.data.remote.api.HttpTimeouts
@@ -23,6 +24,9 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.isSuccess
 import io.ktor.http.takeFrom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -34,7 +38,19 @@ class RemoteBookRepository(
     private val httpClient: HttpClient,
     /** How long a catalogue answer is waited for; see [HttpTimeouts.CATALOGUE_MILLIS]. */
     private val catalogueTimeoutMillis: Long = HttpTimeouts.CATALOGUE_MILLIS,
+    /** Where shared catalogue requests run, so one outlives the screen that started it. */
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    now: () -> Long = ::currentEpochMillis,
 ) : BookRepository {
+    /**
+     * Home's lists, asked once and shared. The splash asks for them as the app opens and leaves
+     * without waiting, so by the time Home asks, the answer is in or on its way. Kept for
+     * [CATALOGUE_LIST_KEPT_MILLIS], long enough to see a new reader through onboarding and
+     * sign-in to Home.
+     */
+    private val homeBooks = SharedAnswers<Unit, List<Book>>(scope, CATALOGUE_LIST_KEPT_MILLIS, now)
+    private val categoryBooks = SharedAnswers<String, List<Book>>(scope, CATALOGUE_LIST_KEPT_MILLIS, now)
+
     override suspend fun searchBooks(query: String): AppResult<List<Book>> =
         runCatalogue {
             val openLibraryBooks = openLibraryApi.searchBooks(query).docs
@@ -51,17 +67,21 @@ class RemoteBookRepository(
         }
 
     override suspend fun getHomeBooks(): AppResult<List<Book>> =
-        runCatalogue {
-            gutendexApi.getBooks().results
-                .map(BookMapper::fromGutendexBook)
-                .filter { it.title.isNotBlank() }
+        homeBooks.get(Unit) {
+            runCatalogue {
+                gutendexApi.getBooks().results
+                    .map(BookMapper::fromGutendexBook)
+                    .filter { it.title.isNotBlank() }
+            }
         }
 
     override suspend fun getBooksByCategory(categoryId: String): AppResult<List<Book>> =
-        runCatalogue {
-            openLibraryApi.searchBooksBySubject(categoryId).docs
-                .map(BookMapper::fromOpenLibraryBook)
-                .filter { it.title.isNotBlank() }
+        categoryBooks.get(categoryId) {
+            runCatalogue {
+                openLibraryApi.searchBooksBySubject(categoryId).docs
+                    .map(BookMapper::fromOpenLibraryBook)
+                    .filter { it.title.isNotBlank() }
+            }
         }
 
     /**
@@ -194,6 +214,9 @@ class RemoteBookRepository(
 
         /** Book records kept by [getBookDetails]: a long browse, at a few kilobytes each. */
         private const val DETAILS_KEPT = 50
+
+        /** The catalogues' lists change by the day at most; ten minutes of the same one is fine. */
+        private const val CATALOGUE_LIST_KEPT_MILLIS = 10 * 60_000L
 
         /**
          * The genres the app browses by. The first three open Home's genre shelves, so new ones go

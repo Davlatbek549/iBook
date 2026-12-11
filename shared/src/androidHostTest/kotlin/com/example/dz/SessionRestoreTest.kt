@@ -94,7 +94,7 @@ class SessionRestoreTest {
     @Test
     fun `a stored session opens the app on home`() = runTest {
         val repository = FakeAuthRepository(currentUser = User(id = "u-1", name = "Ada", email = "ada@example.com", emailVerified = true))
-        val viewModel = SplashViewModel(GetCurrentUserUseCase(repository), FakeLocalDataSource())
+        val viewModel = SplashViewModel(GetCurrentUserUseCase(repository), FakeLocalDataSource(), noCatalogueWarmUp())
 
         assertEquals(SplashEffect.NavigateToHome, viewModel.effects.first())
     }
@@ -104,6 +104,7 @@ class SessionRestoreTest {
         val viewModel = SplashViewModel(
             GetCurrentUserUseCase(FakeAuthRepository(currentUser = null)),
             FakeLocalDataSource(),
+            noCatalogueWarmUp(),
         )
 
         assertEquals(SplashEffect.NavigateToOnboarding, viewModel.effects.first())
@@ -115,6 +116,7 @@ class SessionRestoreTest {
         val viewModel = SplashViewModel(
             GetCurrentUserUseCase(FakeAuthRepository(currentUser = null)),
             local,
+            noCatalogueWarmUp(),
         )
 
         assertEquals(SplashEffect.NavigateToLogin, viewModel.effects.first())
@@ -123,7 +125,7 @@ class SessionRestoreTest {
     @Test
     fun `a broken session is not treated as a signed-in one`() = runTest {
         val repository = FakeAuthRepository(currentUserResult = AppResult.Error(AppError.Unauthorized))
-        val viewModel = SplashViewModel(GetCurrentUserUseCase(repository), FakeLocalDataSource())
+        val viewModel = SplashViewModel(GetCurrentUserUseCase(repository), FakeLocalDataSource(), noCatalogueWarmUp())
 
         assertEquals(SplashEffect.NavigateToOnboarding, viewModel.effects.first())
     }

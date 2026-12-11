@@ -14,7 +14,6 @@ import com.example.dz.designsystem.modifiers.hideKeyboardOnBackgroundTap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
 import com.example.dz.data.sync.ReadingDataSync
 import org.koin.mp.KoinPlatform
 import coil3.ImageLoader
@@ -39,10 +38,7 @@ fun App() {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            while (true) {
-                KoinPlatform.getKoin().get<ReadingDataSync>().syncNow()
-                delay(30_000)
-            }
+            KoinPlatform.getKoin().get<ReadingDataSync>().keepInStep()
         }
     }
 
