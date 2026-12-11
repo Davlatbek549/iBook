@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -161,6 +163,9 @@ class ReadingDataSync(
         }
     }
 
+    // Uuid is stable from Kotlin 2.4, which the build uses. Android Studio's Kotlin plugin still
+    // checks the code as an older Kotlin, where it needs this opt-in, and shows an error without it.
+    @OptIn(ExperimentalUuidApi::class)
     suspend fun create(title: String): AppResult<Collection> {
         val collection = Collection(Uuid.random().toString(), title.trim())
         return when (val result = put(collection)) {
@@ -199,7 +204,7 @@ class ReadingDataSync(
     fun requestSync() {
         // Coalesce page turns. If this pass fails, keepInStep retries it.
         if (scheduled?.isActive == true) return
-        scheduled = scope.launch { delay(500); syncNow() }
+        scheduled = scope.launch { delay(500.milliseconds); syncNow() }
     }
 
     /**
@@ -217,7 +222,7 @@ class ReadingDataSync(
     suspend fun keepInStep(): Nothing {
         syncNow(force = false)
         while (true) {
-            delay(CHECK_MILLIS)
+            delay(CHECK_MILLIS.milliseconds)
             pass { user -> isDue(user) }
         }
     }
@@ -258,7 +263,7 @@ class ReadingDataSync(
             state = state.copy(newBooks = state.newBooks +
                 (state.books.map { it.book.id }.toSet() - state.knownBooks))
             save(user, state)
-            withTimeoutOrNull(8_000) {
+            withTimeoutOrNull(8_000.milliseconds) {
                 runRemote(remote) {
                     val remoteBooks = api.library().associateBy { it.book.id }.toMutableMap()
                     for (id in state.newBooks) {
