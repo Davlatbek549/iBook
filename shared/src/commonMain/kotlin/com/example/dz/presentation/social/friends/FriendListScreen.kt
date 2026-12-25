@@ -61,7 +61,6 @@ import dz.shared.generated.resources.friends_reading_book
 import dz.shared.generated.resources.friends_search
 import dz.shared.generated.resources.friends_title
 import dz.shared.generated.resources.friend_reading_now
-import dz.shared.generated.resources.nav_back
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,15 +98,6 @@ fun FriendListScreen(
                 OrganicScreenHeader(
                     title = stringResource(Res.string.friends_title),
                     modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
-                    leading = {
-                        OrganicCircleIconButton(
-                            icon = OrganicIcons.ChevronLeft,
-                            onClick = { onEvent(FriendListEvent.BackClicked) },
-                            contentDescription = stringResource(Res.string.nav_back),
-                            size = 38.dp,
-                            iconSize = 18.dp,
-                        )
-                    },
                     trailing = {
                         OrganicCircleIconButton(
                             icon = OrganicIcons.Friends,

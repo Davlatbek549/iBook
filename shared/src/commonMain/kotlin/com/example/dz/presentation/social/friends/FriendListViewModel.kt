@@ -45,7 +45,6 @@ class FriendListViewModel(
 
     fun onEvent(event: FriendListEvent) {
         when (event) {
-            FriendListEvent.BackClicked -> emitEffect(FriendListEffect.NavigateBack)
             FriendListEvent.AddFriendClicked -> emitEffect(FriendListEffect.NavigateToInvite)
             FriendListEvent.RetryClicked -> load()
             is FriendListEvent.FriendClicked -> emitEffect(FriendListEffect.NavigateToFriendDetail(event.friendId))

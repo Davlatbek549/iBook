@@ -1135,7 +1135,6 @@ fun DZNavGraph() {
                 LaunchedEffect(friendListViewModel) {
                     friendListViewModel.effects.collect { effect ->
                         when (effect) {
-                            FriendListEffect.NavigateBack -> navController.popBackStack()
                             FriendListEffect.NavigateToInvite -> navController.navigate(Routes.INVITE_FRIENDS)
                             is FriendListEffect.NavigateToFriendDetail ->
                                 navController.navigate(Routes.friendDetail(routeKey(effect.friendId)))
