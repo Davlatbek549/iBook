@@ -267,4 +267,57 @@ class SocialApiTest {
             results,
         )
     }
+
+    @Test
+    fun `a list from before mute and archive existed reads as neither`() = runBlocking {
+        val (repo, close) = repository { respond(SocialServerShapes.FRIENDS, HttpStatusCode.OK, json) }
+        val friends = assertIs<AppResult.Success<List<Friend>>>(repo.getFriends()).data
+        close()
+        assertEquals(listOf(false), friends.map { it.muted }.distinct())
+        assertEquals(listOf(false), friends.map { it.archived }.distinct())
+    }
+
+    @Test
+    fun `muting patches the friend with muted alone, and reads the flags back`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond(SocialServerShapes.MAYA_MUTED, HttpStatusCode.OK, json)
+        }
+        val friend = assertIs<AppResult.Success<Friend>>(repo.setFriendPreferences(SocialServerShapes.MAYA_ID, muted = true)).data
+        close()
+
+        assertEquals(HttpMethod.Patch, seen.single().method)
+        assertEquals("/api/v1/friends/${SocialServerShapes.MAYA_ID}", seen.single().url.encodedPath)
+        val body = Json.parseToJsonElement((seen.single().body as TextContent).text).jsonObject
+        assertEquals(setOf("muted"), body.keys, "the flag not being changed is left out, so the server keeps it")
+        assertEquals("true", body.getValue("muted").jsonPrimitive.content)
+        assertEquals(true, friend.muted)
+        assertEquals(false, friend.archived)
+    }
+
+    @Test
+    fun `deleting a friend sends DELETE and takes the empty 204 as done`() = runBlocking {
+        val seen = mutableListOf<HttpRequestData>()
+        val (repo, close) = repository { request ->
+            seen += request
+            respond("", HttpStatusCode.NoContent)
+        }
+        val result = repo.removeFriend(SocialServerShapes.MAYA_ID)
+        close()
+
+        assertEquals(AppResult.Success(Unit), result)
+        assertEquals(HttpMethod.Delete, seen.single().method)
+        assertEquals("/api/v1/friends/${SocialServerShapes.MAYA_ID}", seen.single().url.encodedPath)
+    }
+
+    @Test
+    fun `muting or deleting someone who is no longer a friend comes back as not found`() = runBlocking {
+        val (repo, close) = repository { respond(SocialServerShapes.FRIEND_NOT_FOUND, HttpStatusCode.NotFound, json) }
+        val muted = repo.setFriendPreferences("gone", muted = true)
+        val removed = repo.removeFriend("gone")
+        close()
+        assertEquals(AppResult.Error(AppError.NotFound), muted)
+        assertEquals(AppResult.Error(AppError.NotFound), removed)
+    }
 }

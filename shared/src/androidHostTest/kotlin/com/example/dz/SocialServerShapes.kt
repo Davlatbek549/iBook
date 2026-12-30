@@ -35,6 +35,12 @@ internal object SocialServerShapes {
            "addedAt":"2026-11-02T18:40:00Z","lastReadAt":null}}
     """.trimIndent()
 
+    /** What `PATCH /friends/{id}` answers after a mute: the same friend, with the reader's flags. */
+    val MAYA_MUTED = """
+        {"id":"$MAYA_ID","name":"Maya Okonjo","avatarUrl":null,"isOnline":false,"currentBook":null,
+         "muted":true,"archived":false}
+    """.trimIndent()
+
     /** What `ApiExceptionHandler` answers for a friend that is not one. */
     const val FRIEND_NOT_FOUND = """{"code":"FriendNotFound","message":"Not friends with this user","fieldErrors":null}"""
 

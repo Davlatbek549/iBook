@@ -21,6 +21,8 @@ object SocialMapper {
         currentBook = dto.currentBook?.let(::toBook),
         currentBookProgressPercent = dto.currentBook?.progressPercent,
         lastReadAt = dto.currentBook?.lastReadAt,
+        muted = dto.muted,
+        archived = dto.archived,
     )
 
     fun toDomain(dto: FriendRequestDto): FriendRequest = FriendRequest(
