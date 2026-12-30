@@ -74,6 +74,7 @@ import dz.shared.generated.resources.goal_streak_days
 import dz.shared.generated.resources.home_browse
 import dz.shared.generated.resources.home_editors_pick
 import dz.shared.generated.resources.home_friends_reading
+import dz.shared.generated.resources.person_profile
 import dz.shared.generated.resources.home_greeting_afternoon
 import dz.shared.generated.resources.home_greeting_evening
 import dz.shared.generated.resources.home_greeting_morning
@@ -109,6 +110,8 @@ fun HomeScreen(
     onSeeAllClick: () -> Unit = {},
     onBookClick: (String) -> Unit = {},
     onPresenceClick: () -> Unit = {},
+    onFriendClick: (String) -> Unit = {},
+    onFriendAvatarClick: (String) -> Unit = {},
     onGoalClick: () -> Unit = {},
     onCategoryClick: (String) -> Unit = {},
     onProfileClick: () -> Unit = {},
@@ -307,7 +310,9 @@ fun HomeScreen(
                         },
                         avatarBackground = friendAvatarTints[index % friendAvatarTints.size],
                         photo = friend.avatarUrl,
-                        onClick = onPresenceClick,
+                        avatarDescription = stringResource(Res.string.person_profile, friend.name),
+                        onAvatarClick = { onFriendAvatarClick(friend.id) },
+                        onClick = { onFriendClick(friend.id) },
                     )
                 }
             }

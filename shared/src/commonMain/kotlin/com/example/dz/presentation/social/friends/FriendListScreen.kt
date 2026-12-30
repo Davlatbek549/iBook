@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.sp
 import com.example.dz.designsystem.components.icons.OrganicIcons
 import com.example.dz.designsystem.components.organic.ORGANIC_GUTTER
 import com.example.dz.designsystem.components.organic.ORGANIC_TAB_BAR_CLEARANCE
-import com.example.dz.designsystem.components.organic.OrganicAvatar
+import com.example.dz.designsystem.components.organic.OrganicPersonRowAvatar
 import com.example.dz.designsystem.components.organic.OrganicCircleIconButton
 import com.example.dz.designsystem.components.organic.OrganicConfirmDialog
 import com.example.dz.designsystem.components.organic.OrganicSwipeAction
@@ -93,6 +93,7 @@ import dz.shared.generated.resources.friends_reading_book
 import dz.shared.generated.resources.friends_search
 import dz.shared.generated.resources.friends_title
 import dz.shared.generated.resources.friend_reading_now
+import dz.shared.generated.resources.person_profile
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -107,6 +108,8 @@ import org.jetbrains.compose.resources.stringResource
  *
  * Friend requests waiting on the reader sit in the banner under search; Review opens them in a
  * sheet (see [FriendRequestsSheet]).
+ *
+ * Tapping a row opens the chat with that friend; tapping its avatar opens their profile.
  *
  * Each row swipes (see [OrganicSwipeRow]): left reveals Archive, Mute and Delete, and a full swipe
  * right archives. Archived friends wait in a section of their own at the bottom, closed until the
@@ -140,6 +143,9 @@ fun FriendListScreen(
             onOpenChange = { open -> openRowId = if (open) friend.id else openRowId.takeUnless { it == friend.id } },
             onClick = {
                 if (openRowId != null) openRowId = null else onEvent(FriendListEvent.FriendClicked(friend.id))
+            },
+            onAvatarClick = {
+                if (openRowId != null) openRowId = null else onEvent(FriendListEvent.FriendAvatarClicked(friend.id))
             },
             onEvent = onEvent,
         )
@@ -356,21 +362,22 @@ private fun FriendRow(
     /** Messages from them the reader has not opened. Zero draws nothing. */
     unread: Int = 0,
     onClick: () -> Unit,
+    onAvatarClick: () -> Unit,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
+            // With the avatar's 48dp target, these draw as 11 and 13 around its 46dp circle.
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OrganicAvatar(
+        OrganicPersonRowAvatar(
             name = friend.name,
-            size = 46.dp,
             background = organicIdentityTint(friend.id),
-            textColor = Color.White,
-            fontSize = 18.sp,
+            contentDescription = stringResource(Res.string.person_profile, friend.name),
+            onClick = onAvatarClick,
             photo = friend.avatarUrl,
         )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -459,6 +466,7 @@ private fun SwipeableFriendRow(
     isOpen: Boolean,
     onOpenChange: (Boolean) -> Unit,
     onClick: () -> Unit,
+    onAvatarClick: () -> Unit,
     onEvent: (FriendListEvent) -> Unit,
 ) {
     val archive = OrganicSwipeAction(
@@ -492,6 +500,7 @@ private fun SwipeableFriendRow(
             unread = unread,
             modifier = Modifier.padding(horizontal = ORGANIC_GUTTER),
             onClick = onClick,
+            onAvatarClick = onAvatarClick,
         )
     }
 }

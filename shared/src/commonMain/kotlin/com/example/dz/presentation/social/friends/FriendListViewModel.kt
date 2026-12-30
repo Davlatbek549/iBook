@@ -71,7 +71,8 @@ class FriendListViewModel(
         when (event) {
             FriendListEvent.AddFriendClicked -> emitEffect(FriendListEffect.NavigateToInvite)
             FriendListEvent.RetryClicked -> load()
-            is FriendListEvent.FriendClicked -> emitEffect(FriendListEffect.NavigateToFriendDetail(event.friendId))
+            is FriendListEvent.FriendClicked -> emitEffect(FriendListEffect.NavigateToChat(event.friendId))
+            is FriendListEvent.FriendAvatarClicked -> emitEffect(FriendListEffect.NavigateToFriendDetail(event.friendId))
             is FriendListEvent.QueryChanged -> _uiState.update { it.copy(query = event.query) }
             FriendListEvent.ReviewRequestsClicked -> _uiState.update { it.copy(isReviewingRequests = true, requestError = null) }
             FriendListEvent.RequestsDismissed -> _uiState.update { it.copy(isReviewingRequests = false, requestError = null) }

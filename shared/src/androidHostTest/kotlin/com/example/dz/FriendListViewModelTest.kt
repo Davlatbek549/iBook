@@ -14,11 +14,13 @@ import com.example.dz.domain.usecase.social.GetFriendsUseCase
 import com.example.dz.domain.usecase.social.RemoveFriendUseCase
 import com.example.dz.domain.usecase.social.SetFriendPreferencesUseCase
 import com.example.dz.presentation.social.friends.FriendAction
+import com.example.dz.presentation.social.friends.FriendListEffect
 import com.example.dz.presentation.social.friends.FriendListEvent
 import com.example.dz.presentation.social.friends.FriendListViewModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -76,6 +78,18 @@ class FriendListViewModelTest {
         assertEquals(Instant.parse("2026-12-01T09:15:30Z").toEpochMilliseconds(), state.readingNow[0].lastReadAtMillis)
         assertNull(state.readingNow[1].lastReadAtMillis)
         assertFalse(state.isEmpty)
+    }
+
+    @Test
+    fun `tapping a row opens the chat, and tapping its avatar opens the profile`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya))))
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.FriendClicked("maya"))
+        assertEquals(FriendListEffect.NavigateToChat("maya"), vm.effects.first())
+
+        vm.onEvent(FriendListEvent.FriendAvatarClicked("maya"))
+        assertEquals(FriendListEffect.NavigateToFriendDetail("maya"), vm.effects.first())
     }
 
     @Test

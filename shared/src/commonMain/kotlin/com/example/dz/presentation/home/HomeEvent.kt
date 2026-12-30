@@ -4,6 +4,12 @@ sealed interface HomeEvent {
     data class BookClicked(val bookId: String) : HomeEvent
     data object KeepReadingClicked : HomeEvent
     data object PresenceClicked : HomeEvent
+
+    /** A friend's row: opens the chat with them. */
+    data class FriendClicked(val friendId: String) : HomeEvent
+
+    /** The avatar on that row: opens their profile. */
+    data class FriendAvatarClicked(val friendId: String) : HomeEvent
     data object GoalClicked : HomeEvent
     data class CategoryClicked(val categoryId: String) : HomeEvent
 

@@ -4,7 +4,13 @@ sealed interface FriendListEvent {
     data object AddFriendClicked : FriendListEvent
     data object RetryClicked : FriendListEvent
     data class QueryChanged(val query: String) : FriendListEvent
+
+    /** The row: opens the chat with them. */
     data class FriendClicked(val friendId: String) : FriendListEvent
+
+    /** The avatar on the row: opens their profile. */
+    data class FriendAvatarClicked(val friendId: String) : FriendListEvent
+
     data object ReviewRequestsClicked : FriendListEvent
     data object RequestsDismissed : FriendListEvent
     data class AcceptRequestClicked(val requestId: String) : FriendListEvent
