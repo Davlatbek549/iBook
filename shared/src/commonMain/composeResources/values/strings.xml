@@ -347,6 +347,25 @@
         <item quantity="one">%1$d unread message</item>
         <item quantity="other">%1$d unread messages</item>
     </plurals>
+    <string name="friends_archived_count">Archived · %1$d</string>
+    <string name="friends_archived_show">Show archived friends</string>
+    <string name="friends_archived_hide">Hide archived friends</string>
+    <string name="friends_muted">Muted</string>
+    <string name="friends_action_archive">Archive</string>
+    <string name="friends_action_unarchive">Unarchive</string>
+    <string name="friends_action_mute">Mute</string>
+    <string name="friends_action_unmute">Unmute</string>
+    <string name="friends_action_delete">Delete</string>
+    <string name="friends_remove_title">Remove %1$s as a friend?</string>
+    <string name="friends_remove_body">You'll disappear from each other's lists. Your messages are kept, and the chat comes back if you become friends again.</string>
+    <string name="friends_remove_cancel">Cancel</string>
+    <string name="friends_remove_confirm">Remove</string>
+    <string name="friends_failed_archive">Couldn't archive %1$s</string>
+    <string name="friends_failed_unarchive">Couldn't unarchive %1$s</string>
+    <string name="friends_failed_mute">Couldn't mute %1$s</string>
+    <string name="friends_failed_unmute">Couldn't unmute %1$s</string>
+    <string name="friends_failed_remove">Couldn't remove %1$s</string>
+    <string name="friends_failed_body">It's back as it was. Try again in a moment.</string>
     <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>
     <string name="social_try_again">Try again</string>
     <string name="invite_title">Invite friends</string>
@@ -367,6 +386,7 @@
     <string name="chat_sending">Sending…</string>
     <string name="chat_not_sent">Not sent · Tap to retry</string>
     <string name="chat_message_placeholder">Message %1$s</string>
+    <string name="person_profile">%1$s's profile</string>
     <string name="person_open_profile">Open %1$s's profile</string>
     <string name="person_open_profile_unnamed">Open their profile</string>
     <string name="notif_title">Notifications</string>
@@ -380,7 +400,7 @@
     <string name="notif_time_ago">%1$s ago</string>
     <string name="notif_just_now">just now</string>
     <string name="notif_loading">Getting your notifications</string>
-    <string name="notif_mark_all_failed">%1$d couldn\'t be marked as read. Try Mark all read again.</string>
+    <string name="notif_mark_all_failed">%1$d couldn't be marked as read. Try Mark all read again.</string>
     <string name="notif_empty">Nothing here yet</string>
     <string name="po_review_title">Review your order</string>
     <string name="po_yours_forever">Ebook · yours forever</string>
@@ -480,7 +500,7 @@
     <string name="or">Or</string>
     <string name="sign_in_with_apple">Sign in with Apple</string>
     <string name="sign_in_with_google">Sign in with Google</string>
-    <string name="dont_have_account">Don\'t have an account? </string>
+    <string name="dont_have_account">Don't have an account? </string>
     <string name="sign_up_here">Sign up here</string>
     <string name="sign_in_with_email">Sign in with Email</string>
     <string name="input_your_registered_account">Input your registered account!</string>
@@ -500,7 +520,7 @@
     <string name="sign_up_with_google">Sign up with Google</string>
     <string name="have_an_account">Have an account? </string>
     <string name="sign_in_here">Sign in here</string>
-    <string name="invite_text">You don\'t have friends\n
+    <string name="invite_text">You don't have friends\n
 Try searching through your social networks</string>
     <string name="cd_back">Back</string>
     <string name="cd_message">Message</string>
@@ -544,7 +564,7 @@ Try searching through your social networks</string>
     <string name="chat_message_1">The standard chunk of Lorem Ipsum used since the 1500s is reproduced below for those interested.</string>
     <string name="chat_message_2">XD</string>
     <string name="chat_message_3">Many desktop publishing packages and web page editors</string>
-    <string name="chat_message_4">If you are going to use a passage of Lorem Ipsum, you need to be sure there isn\'t anything hidden in the middle of text.</string>
+    <string name="chat_message_4">If you are going to use a passage of Lorem Ipsum, you need to be sure there isn't anything hidden in the middle of text.</string>
     <string name="chat_message_5">It is a long-established fact that a reader will be distracted by the readable content of a page when looking at its layout.</string>
     <string name="chat_message_6">Contrary to popular belief, Lorem Ipsum is not simply random text</string>
     <string name="chat_message_7">20:53, Mon</string>
@@ -556,13 +576,13 @@ Try searching through your social networks</string>
     <string name="cd_favorite">Favorite</string>
     <string name="verification_title">Verification</string>
     <string name="verification_body">We have sent a verification code to your Whatsapp number +48793612643</string>
-    <string name="verification_did_not_receive">Didn\'t receive the code?</string>
+    <string name="verification_did_not_receive">Didn't receive the code?</string>
     <string name="verification_resend">Resend</string>
     <string name="reading_book_title">Murder Board</string>
     <string name="reading_book_author">By Brian Shea</string>
-    <string name="reading_left_page">There are many variations of passages of Lorem Ipsum available, but the majority have suffered alteration in some form, by injected humour, or randomised words which don\'t look even slightly believable. If you are going to use a passage of Lorem Ipsum, you need to be sure there isn\'t anything embarrassing hidden in the middle of text. All the Lorem Ipsum generators on the Internet tend to repeat predefined chunks as necessary, making this the first true generator on the Internet. It uses a dictionary of over 200 Latin words, combined with a handful of model sentence structures, to generate Lorem Ipsum which looks reasonable. The generated Lorem Ipsum is therefore always free from repetition, injected humour, or non-characteristic words etc.</string>
+    <string name="reading_left_page">There are many variations of passages of Lorem Ipsum available, but the majority have suffered alteration in some form, by injected humour, or randomised words which don't look even slightly believable. If you are going to use a passage of Lorem Ipsum, you need to be sure there isn't anything embarrassing hidden in the middle of text. All the Lorem Ipsum generators on the Internet tend to repeat predefined chunks as necessary, making this the first true generator on the Internet. It uses a dictionary of over 200 Latin words, combined with a handful of model sentence structures, to generate Lorem Ipsum which looks reasonable. The generated Lorem Ipsum is therefore always free from repetition, injected humour, or non-characteristic words etc.</string>
     <string name="reading_right_page">It is a long established fact that a reader will be distracted by the readable content of a page when looking at its layout. The point of using Lorem Ipsum is that it has a more-or-less normal distribution of letters, as opposed to using Content here, content here, making it look like readable English. Many desktop publishing packages and web page editors now use Lorem Ipsum as their default model text, and a search for lorem ipsum will uncover many web sites still in their infancy. Various versions have evolved over the years, sometimes by accident, sometimes on purpose injected humour and the like. When an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap.</string>
-    <string name="reading_today_title">Today\'s\nReading</string>
+    <string name="reading_today_title">Today's\nReading</string>
     <string name="reading_today_value">10</string>
     <string name="reading_today_unit">OF 40 minute</string>
     <string name="reading_streak_title">Longest\nReading Streak</string>
@@ -583,10 +603,10 @@ Try searching through your social networks</string>
     <string name="download_completed_title">Download Completed</string>
     <string name="download_completed_coffee_message">Grab a Coffee and start reading it!</string>
     <string name="onboarding3_mock_search">Enter now to find an author</string>
-    <string name="onboarding3_mock_message_primary">Gisele Taylor: The book... my friends too see me? Make sure it\'s decided</string>
+    <string name="onboarding3_mock_message_primary">Gisele Taylor: The book... my friends too see me? Make sure it's decided</string>
     <string name="onboarding3_mock_message_secondary">Valentin: I saw it too!!!</string>
     <string name="onboarding3_bottom_text">Join the Weekly\nChallenge</string>
-    <string name="onboarding3_bottom_text_2">Let\'s start the week with a challenge\nwith your best friends</string>
+    <string name="onboarding3_bottom_text_2">Let's start the week with a challenge\nwith your best friends</string>
     <string name="get_started">Get started</string>
     <string name="book_detail_logo">Logo Modernism</string>
     <string name="book_detail_body">But I must explain to you how all this mistaken idea of denouncing pleasure and praising pain was born and I will give you a complete account of the system, and expound the actual teachings of the great explorer of the truth, the master-builder of human happiness. No one rejects, dislikes, or avoids pleasure itself, because it is pleasure, but because those who do not know how to pursue pleasure rationally encounter consequences that are extremely painful. Nor again is there anyone who loves or pursues or desires to obtain pain of itself, because it is pain, but because occasionally circumstances occur in which toil and pain can procure him some great pleasure. To take a trivial example, which of us ever undertakes laborious physical exercise, except to obtain some advantage from it? But who has any right to find fault with a man who chooses to enjoy a pleasure that has no annoying consequences, or one who avoids a pain that produces no resultant pleasure? Nor again is there anyone who loves or pursues or desires to obtain</string>
@@ -614,7 +634,7 @@ Try searching through your social networks</string>
     <string name="premium_total_reading">Total Reading</string>
     <string name="premium_total_reading_unit">hr</string>
     <string name="premium_reading_goals">Reading Goals</string>
-    <string name="premium_todays_reading">Today\'s\nReading</string>
+    <string name="premium_todays_reading">Today's\nReading</string>
     <string name="premium_longest_reading_streak">Longest\nReading Streak</string>
     <string name="premium_todays_reading_minutes">10</string>
     <string name="premium_todays_reading_target">OF 40 minute</string>
@@ -642,7 +662,7 @@ Try searching through your social networks</string>
     <string name="no_membership_banner_title">Go Membership today</string>
     <string name="no_membership_banner_description">More than 10 million books are waiting\nfor you</string>
     <string name="no_membership_reading_goals">Reading Goals</string>
-    <string name="no_membership_todays_reading">Today\'s\nReading</string>
+    <string name="no_membership_todays_reading">Today's\nReading</string>
     <string name="no_membership_longest_reading_streak">Longest\nReading Streak</string>
     <string name="no_membership_todays_reading_minutes">10</string>
     <string name="no_membership_todays_reading_target">OF 40 minute</string>
@@ -696,7 +716,7 @@ Try searching through your social networks</string>
     <string name="author_details_date_of_birth">January 1st 1980</string>
     <string name="author_details_nationality_label">Nationality:</string>
     <string name="author_details_nationality">Czech Republic</string>
-    <string name="author_details_bio">Patricia Miller graduated with a master\'s degree in Science and Technology from Tsinghua University, is a writer specializing in the writing of detective novels, loved by the people for building the character police in the series. He has now published more than 10 novels, and many works have been made into films. Typical works: Notice of death, Evil hypnotherapist, Portraits of criminals ...</string>
+    <string name="author_details_bio">Patricia Miller graduated with a master's degree in Science and Technology from Tsinghua University, is a writer specializing in the writing of detective novels, loved by the people for building the character police in the series. He has now published more than 10 novels, and many works have been made into films. Typical works: Notice of death, Evil hypnotherapist, Portraits of criminals ...</string>
     <string name="author_details_book">Book</string>
     <string name="author_details_book_red_bone">Red at the Bone</string>
     <string name="author_details_book_red_bone_author">By Jacqueline Woodson</string>
@@ -745,7 +765,7 @@ Try searching through your social networks</string>
     <string name="home_popular_authors">Popular Authors</string>
     <string name="home_reading_goals">Reading Goals</string>
     <string name="home_more_books">More book for you</string>
-    <string name="home_today_reading">Today\'s Reading</string>
+    <string name="home_today_reading">Today's Reading</string>
     <string name="home_longest_streak">Longest Reading Streak</string>
     <string name="home_goal_today_value">10</string>
     <string name="home_goal_today_unit">40 minute</string>

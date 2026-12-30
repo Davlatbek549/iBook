@@ -27,4 +27,13 @@ interface SocialRepository {
 
     /** Asks [userId] to be friends. "Already asked" and "already friends" are [AppError.FriendRequest]. */
     suspend fun sendFriendRequest(userId: String): AppResult<Unit>
+
+    /**
+     * The reader's own mute or archive for one friend; a null flag is left alone. Answers with the
+     * friend as the server now has them. NotFound when they are no longer friends.
+     */
+    suspend fun setFriendPreferences(friendId: String, muted: Boolean? = null, archived: Boolean? = null): AppResult<Friend>
+
+    /** Ends the friendship for both people. NotFound when they were already not friends. */
+    suspend fun removeFriend(friendId: String): AppResult<Unit>
 }

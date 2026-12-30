@@ -66,6 +66,8 @@ class HomeViewModel(
                 HomeEffect.NavigateToReading(_uiState.value.continueReading?.book?.id ?: DEFAULT_BOOK_ID)
             )
             HomeEvent.PresenceClicked -> emitEffect(HomeEffect.NavigateToFriends)
+            is HomeEvent.FriendClicked -> emitEffect(HomeEffect.NavigateToChat(event.friendId))
+            is HomeEvent.FriendAvatarClicked -> emitEffect(HomeEffect.NavigateToFriendDetail(event.friendId))
             HomeEvent.GoalClicked -> emitEffect(HomeEffect.NavigateToGoal)
             HomeEvent.Resumed -> refreshLocal()
             HomeEvent.RetryClicked -> load()

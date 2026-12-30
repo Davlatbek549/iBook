@@ -12,4 +12,8 @@ data class Friend(
     val currentBookProgressPercent: Int? = null,
     /** When they last turned a page of [currentBook]. Null for a book never opened past adding it. */
     val lastReadAt: Instant? = null,
+    /** The reader has muted them: their messages still arrive and count as unread, but don't notify. */
+    val muted: Boolean = false,
+    /** The reader has filed them under Archived. Only the reader's own view changes. */
+    val archived: Boolean = false,
 )

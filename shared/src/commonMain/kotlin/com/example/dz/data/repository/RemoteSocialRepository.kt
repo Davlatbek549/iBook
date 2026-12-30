@@ -6,6 +6,7 @@ import com.example.dz.data.mapper.SocialMapper
 import com.example.dz.data.remote.api.FriendDto
 import com.example.dz.data.remote.api.FriendRequestDto
 import com.example.dz.data.remote.api.SocialApi
+import com.example.dz.data.remote.api.UpdateFriendDto
 import com.example.dz.data.remote.runRemote
 import com.example.dz.domain.model.Friend
 import com.example.dz.domain.model.FriendRequest
@@ -62,6 +63,27 @@ class RemoteSocialRepository(
                 is AppResult.Error -> result
             }
         }
+
+    /**
+     * The cached list is changed to match, so the screen doesn't open on the old flags next time
+     * before the server has been asked.
+     */
+    override suspend fun setFriendPreferences(friendId: String, muted: Boolean?, archived: Boolean?): AppResult<Friend> =
+        runRemote { api.updateFriend(friendId, UpdateFriendDto(muted = muted, archived = archived)) }
+            .alsoKeep { updated ->
+                cache?.update(SocialCache.FRIENDS, FRIENDS) { list -> list.map { if (it.id == friendId) updated else it } }
+            }
+            .let { result ->
+                when (result) {
+                    is AppResult.Success -> AppResult.Success(SocialMapper.toDomain(result.data))
+                    is AppResult.Error -> result
+                }
+            }
+
+    /** Gone from the cached list too, so the next opening doesn't show them for a moment. */
+    override suspend fun removeFriend(friendId: String): AppResult<Unit> =
+        runRemote { api.removeFriend(friendId) }
+            .alsoKeep { cache?.update(SocialCache.FRIENDS, FRIENDS) { list -> list.filterNot { it.id == friendId } } }
 
     private companion object {
         val FRIENDS = ListSerializer(FriendDto.serializer())

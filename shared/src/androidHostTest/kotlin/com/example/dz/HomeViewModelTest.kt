@@ -27,6 +27,7 @@ import com.example.dz.domain.usecase.library.GetContinueReadingUseCase
 import com.example.dz.domain.usecase.library.GetLibraryBooksUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
 import com.example.dz.domain.usecase.user.GetProfileUseCase
+import com.example.dz.presentation.home.HomeEffect
 import com.example.dz.presentation.home.HomeEvent
 import com.example.dz.presentation.home.HomeViewModel
 import io.ktor.client.HttpClient
@@ -35,6 +36,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -323,6 +325,18 @@ class HomeViewModelTest {
         assertEquals(listOf("g1"), vm.uiState.value.books.map { it.id })
         assertNull(vm.uiState.value.errorMessage)
         assertEquals(2, catalogue.homeBookCalls)
+    }
+
+    @Test
+    fun `tapping a friend's row opens the chat, and tapping their avatar opens the profile`() = runTest(dispatcher) {
+        val vm = viewModel(catalogue(), SavedCatalogue())
+        advanceUntilIdle()
+
+        vm.onEvent(HomeEvent.FriendClicked("maya"))
+        assertEquals(HomeEffect.NavigateToChat("maya"), vm.effects.first())
+
+        vm.onEvent(HomeEvent.FriendAvatarClicked("maya"))
+        assertEquals(HomeEffect.NavigateToFriendDetail("maya"), vm.effects.first())
     }
 
     @Test

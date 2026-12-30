@@ -3,6 +3,8 @@ package com.example.dz.designsystem.components.organic
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +20,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -408,6 +415,54 @@ fun OrganicAvatar(
         if (photo != null) {
             OrganicWashedImage(model = photo, modifier = Modifier.matchParentSize())
         }
+    }
+}
+
+/** The side of [OrganicPersonRowAvatar]'s touch target; the circle drawn in it is 46dp. */
+private val PERSON_ROW_AVATAR_TARGET = 48.dp
+
+/**
+ * The avatar at the start of a person row, as a target of its own inside a row that is also
+ * tappable: the row does one thing, the avatar opens the person's profile.
+ *
+ * The target is 48dp around a 46dp circle, and the ripple stays on the circle. It takes its own
+ * taps, so the row underneath never sees them; a sideways drag still reaches an [OrganicSwipeRow]
+ * around the row. The circle sits at the target's leading edge, so a row keeps its left margin.
+ */
+@Composable
+fun OrganicPersonRowAvatar(
+    name: String,
+    background: Color,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    photo: Any? = null,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .size(PERSON_ROW_AVATAR_TARGET)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        OrganicAvatar(
+            name = name,
+            // The initial would otherwise be read out before the description.
+            modifier = Modifier
+                .clearAndSetSemantics {}
+                .clip(CircleShape)
+                .indication(interactionSource, ripple()),
+            size = 46.dp,
+            background = background,
+            textColor = Color.White,
+            photo = photo,
+        )
     }
 }
 

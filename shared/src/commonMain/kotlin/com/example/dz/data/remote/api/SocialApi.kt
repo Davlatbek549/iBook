@@ -6,7 +6,9 @@ import com.example.dz.data.remote.dto.ApiErrorDto
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.ResponseException
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
+import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -38,6 +40,15 @@ interface SocialApi {
 
     /** 201. Refusals (already pending, already friends) come back as [FriendRequestBackendException]. */
     suspend fun sendRequest(targetUserId: String): FriendRequestDto
+
+    /**
+     * `PATCH /friends/{id}`: sets the reader's own mute or archive for one friend. A null flag is
+     * left as it is. Answers with the friend as the reader now sees them; 404 if not friends.
+     */
+    suspend fun updateFriend(friendId: String, request: UpdateFriendDto): FriendDto
+
+    /** `DELETE /friends/{id}`: 204, ends the friendship for both people. 404 if not friends. */
+    suspend fun removeFriend(friendId: String)
 }
 
 class KtorSocialApi(private val client: HttpClient, private val baseUrl: String) : SocialApi {
@@ -56,6 +67,16 @@ class KtorSocialApi(private val client: HttpClient, private val baseUrl: String)
 
     override suspend fun declineRequest(requestId: String) {
         client.post("$baseUrl/friends/requests/${requestId.encodeURLPathPart()}/decline")
+    }
+
+    override suspend fun updateFriend(friendId: String, request: UpdateFriendDto): FriendDto =
+        client.patch("$baseUrl/friends/${friendId.encodeURLPathPart()}") {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun removeFriend(friendId: String) {
+        client.delete("$baseUrl/friends/${friendId.encodeURLPathPart()}")
     }
 
     override suspend fun suggested(): List<SocialUserDto> =
@@ -97,6 +118,19 @@ data class FriendDto(
     val isOnline: Boolean = false,
     /** The friend's most recently read unfinished book — progress above 0 and below 100. */
     val currentBook: FriendBookDto? = null,
+    /**
+     * The reader's own settings for this friend, never the friend's for the reader. Default false
+     * so a list cached before the server sent them still reads.
+     */
+    val muted: Boolean = false,
+    val archived: Boolean = false,
+)
+
+/** The body of `PATCH /friends/{id}`. Only the flag being changed is sent; nulls are left out. */
+@Serializable
+data class UpdateFriendDto(
+    val muted: Boolean? = null,
+    val archived: Boolean? = null,
 )
 
 /**

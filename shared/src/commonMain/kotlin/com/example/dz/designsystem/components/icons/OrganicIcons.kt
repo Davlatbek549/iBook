@@ -428,6 +428,44 @@ object OrganicIcons {
         }
     }
 
+    /** The bell struck through — a muted friend. Same bell as [Bell], so the two read as a pair. */
+    val BellOff: ImageVector by lazy {
+        organicIcon("OrganicBellOff") {
+            stroke {
+                moveTo(18f, 8f)
+                arcToRelative(6f, 6f, 0f, true, false, -12f, 0f)
+                curveToRelative(0f, 7f, -3f, 8f, -3f, 8f)
+                horizontalLineToRelative(18f)
+                curveToRelative(0f, 0f, -3f, -1f, -3f, -8f)
+                moveTo(10f, 21f)
+                horizontalLineToRelative(4f)
+                moveTo(3f, 3f)
+                lineTo(21f, 21f)
+            }
+        }
+    }
+
+    /** A box with its lid — archive a friend, filing them out of the main list. */
+    val Archive: ImageVector by lazy {
+        organicIcon("OrganicArchive") {
+            stroke {
+                moveTo(3f, 4f)
+                horizontalLineToRelative(18f)
+                verticalLineToRelative(4f)
+                horizontalLineTo(3f)
+                close()
+                moveTo(5f, 8f)
+                verticalLineToRelative(11f)
+                curveToRelative(0f, 1f, 1f, 2f, 2f, 2f)
+                horizontalLineToRelative(10f)
+                curveToRelative(1f, 0f, 2f, -1f, 2f, -2f)
+                verticalLineTo(8f)
+                moveTo(10f, 12f)
+                horizontalLineToRelative(4f)
+            }
+        }
+    }
+
     /** An envelope — store offers by mail. */
     val Mail: ImageVector by lazy {
         organicIcon("OrganicMail") {

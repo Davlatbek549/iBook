@@ -348,38 +348,35 @@ private fun GenreSpine(
 
 /**
  * A person and what they are doing: 46dp initial circle, name, a line about their reading, and a
- * timestamp trailing.
+ * timestamp trailing. The circle is a target of its own (see [OrganicPersonRowAvatar]).
  */
 @Composable
 fun OrganicPersonRow(
     name: String,
+    avatarDescription: String,
+    onAvatarClick: () -> Unit,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     trailingLabel: String? = null,
     avatarBackground: Color = OrganicColors.accent2_600,
     /** Their profile photo, when they have one. */
     photo: Any? = null,
-    onClick: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
-            .padding(vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
+            .clickable(role = Role.Button, onClick = onClick)
+            // With the avatar's 48dp target, these draw as 11 and 13 around its 46dp circle.
+            .padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        OrganicAvatar(
+        OrganicPersonRowAvatar(
             name = name,
-            size = 46.dp,
             background = avatarBackground,
-            textColor = Color.White,
+            contentDescription = avatarDescription,
+            onClick = onAvatarClick,
             photo = photo,
         )
         Column(

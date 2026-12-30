@@ -491,6 +491,10 @@ fun DZNavGraph() {
                             is HomeEffect.NavigateToBook -> navController.navigate(Routes.prePurchase(effect.bookId))
                             is HomeEffect.NavigateToReading -> navController.navigate(Routes.reading(effect.bookId))
                             HomeEffect.NavigateToFriends -> navigateBottomTab(Routes.FRIEND_LIST)
+                            is HomeEffect.NavigateToChat ->
+                                navController.navigate(Routes.chat(routeKey(effect.friendId)))
+                            is HomeEffect.NavigateToFriendDetail ->
+                                navController.navigate(Routes.friendDetail(routeKey(effect.friendId)))
                             HomeEffect.NavigateToGoal -> navController.navigate(Routes.GOAL)
                             is HomeEffect.NavigateToCategory ->
                                 navController.navigate(Routes.categoryDetail(effect.categoryId))
@@ -513,6 +517,8 @@ fun DZNavGraph() {
                     onSeeAllClick = { navController.navigate(Routes.BROWSE) },
                     onBookClick = { bookId -> homeViewModel.onEvent(HomeEvent.BookClicked(bookId)) },
                     onPresenceClick = { homeViewModel.onEvent(HomeEvent.PresenceClicked) },
+                    onFriendClick = { id -> homeViewModel.onEvent(HomeEvent.FriendClicked(id)) },
+                    onFriendAvatarClick = { id -> homeViewModel.onEvent(HomeEvent.FriendAvatarClicked(id)) },
                     onGoalClick = { homeViewModel.onEvent(HomeEvent.GoalClicked) },
                     onCategoryClick = { id -> homeViewModel.onEvent(HomeEvent.CategoryClicked(id)) },
                     onProfileClick = { homeViewModel.onEvent(HomeEvent.ProfileClicked) },
@@ -1136,6 +1142,8 @@ fun DZNavGraph() {
                     friendListViewModel.effects.collect { effect ->
                         when (effect) {
                             FriendListEffect.NavigateToInvite -> navController.navigate(Routes.INVITE_FRIENDS)
+                            is FriendListEffect.NavigateToChat ->
+                                navController.navigate(Routes.chat(routeKey(effect.friendId)))
                             is FriendListEffect.NavigateToFriendDetail ->
                                 navController.navigate(Routes.friendDetail(routeKey(effect.friendId)))
                         }
@@ -1163,7 +1171,19 @@ fun DZNavGraph() {
                     friendDetailViewModel.effects.collect { effect ->
                         when (effect) {
                             FriendDetailEffect.NavigateBack -> navController.popBackStack()
-                            is FriendDetailEffect.NavigateToChat -> navController.navigate(Routes.chat(effect.friendId))
+                            // Opened from that friend's chat header, Message goes back to the chat
+                            // rather than stacking a second copy of it.
+                            is FriendDetailEffect.NavigateToChat -> {
+                                val previous = navController.previousBackStackEntry
+                                val chatKey = routeKey(effect.friendId)
+                                if (previous?.destination?.route == Routes.CHAT &&
+                                    previous.stringArgument("friendId", "") == chatKey
+                                ) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.navigate(Routes.chat(chatKey))
+                                }
+                            }
                         }
                     }
                 }
@@ -1183,7 +1203,7 @@ fun DZNavGraph() {
                     chatViewModel.effects.collect { effect ->
                         when (effect) {
                             ChatEffect.NavigateBack -> navController.popBackStack()
-                            // Chat is opened from that friend's detail, so going "to" it is going
+                            // When chat was opened from that friend's detail, going "to" it is going
                             // back — otherwise Header → Detail → Message → Header stacks copies.
                             is ChatEffect.NavigateToFriendDetail -> {
                                 val previous = navController.previousBackStackEntry
