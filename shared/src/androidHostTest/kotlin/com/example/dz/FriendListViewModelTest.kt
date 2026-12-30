@@ -11,8 +11,12 @@ import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
 import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
 import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
+import com.example.dz.domain.usecase.social.RemoveFriendUseCase
+import com.example.dz.domain.usecase.social.SetFriendPreferencesUseCase
+import com.example.dz.presentation.social.friends.FriendAction
 import com.example.dz.presentation.social.friends.FriendListEvent
 import com.example.dz.presentation.social.friends.FriendListViewModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -25,6 +29,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -55,6 +60,8 @@ class FriendListViewModelTest {
         AcceptFriendRequestUseCase(social),
         DeclineFriendRequestUseCase(social),
         GetChatsUseCase(chats),
+        SetFriendPreferencesUseCase(social),
+        RemoveFriendUseCase(social),
     )
 
     @Test
@@ -324,5 +331,216 @@ class FriendListViewModelTest {
         val vm = viewModel(FakeSocialRepository(AppResult.Error(AppError.Network)))
         advanceUntilIdle()
         assertTrue(vm.uiState.value.showsError)
+    }
+
+    // Swipe actions
+
+    private fun FriendListViewModel.row(id: String) = uiState.value.friends.firstOrNull { it.id == id }
+
+    @Test
+    fun `muting shows at once, sends only muted, and stays after the server agrees`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena))).apply { preferencesGate = gate }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        assertEquals(true, vm.row("sena")?.muted, "the marker shows before the server answers")
+        advanceUntilIdle()
+        assertEquals(listOf("sena muted=true"), social.preferencesSent)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(true, vm.row("sena")?.muted)
+        assertNull(vm.uiState.value.failure)
+    }
+
+    @Test
+    fun `archiving moves a friend into the Archived section, which starts closed`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya, sena))))
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.ArchiveToggled("maya"))
+        val state = vm.uiState.value
+        assertEquals(emptyList(), state.readingNow.map { it.id })
+        assertEquals(listOf("maya"), state.archived.map { it.id })
+        assertFalse(state.isArchivedExpanded)
+
+        vm.onEvent(FriendListEvent.ArchivedSectionToggled)
+        assertTrue(vm.uiState.value.isArchivedExpanded)
+    }
+
+    @Test
+    fun `search reaches archived friends too`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(maya, sena.copy(archived = true)))))
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.QueryChanged("sen"))
+        assertEquals(listOf("sena"), vm.uiState.value.archived.map { it.id })
+        vm.onEvent(FriendListEvent.QueryChanged("maya"))
+        assertEquals(emptyList(), vm.uiState.value.archived)
+    }
+
+    @Test
+    fun `a failed mute is put back, with the failure for the toast`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena))).apply { preferencesError = AppError.Network }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        advanceUntilIdle()
+
+        assertEquals(false, vm.row("sena")?.muted)
+        val failure = assertNotNull(vm.uiState.value.failure)
+        assertEquals(FriendAction.Mute, failure.action)
+        assertEquals("Sena Aydin", failure.friendName)
+
+        vm.onEvent(FriendListEvent.FailureShown)
+        assertNull(vm.uiState.value.failure)
+    }
+
+    @Test
+    fun `a failed unarchive goes back to archived`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena.copy(archived = true)))).apply {
+            preferencesError = AppError.Network
+        }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.ArchiveToggled("sena"))
+        assertEquals(false, vm.row("sena")?.archived)
+        advanceUntilIdle()
+        assertEquals(true, vm.row("sena")?.archived)
+        assertEquals(FriendAction.Unarchive, vm.uiState.value.failure?.action)
+    }
+
+    @Test
+    fun `a 404 on a mute means they are no longer friends, so the row goes without a toast`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena))).apply { preferencesError = AppError.NotFound }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        advanceUntilIdle()
+        assertNull(vm.row("sena"))
+        assertNull(vm.uiState.value.failure)
+    }
+
+    @Test
+    fun `mute then unmute before either answers ends where the reader left it`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena))).apply { preferencesGate = gate }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        assertEquals(false, vm.row("sena")?.muted)
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf("sena muted=true", "sena muted=false"), social.preferencesSent)
+        assertEquals(false, vm.row("sena")?.muted)
+    }
+
+    @Test
+    fun `a reload while a mute is on its way keeps the row muted`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val social = FakeSocialRepository(AppResult.Success(listOf(sena))).apply { preferencesGate = gate }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.MuteToggled("sena"))
+        vm.onEvent(FriendListEvent.RetryClicked)
+        advanceUntilIdle()
+        assertEquals(true, vm.row("sena")?.muted, "the server's old answer doesn't undo the mute on screen")
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(true, vm.row("sena")?.muted)
+    }
+
+    @Test
+    fun `delete only asks, and nothing is sent until the reader confirms`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena)))
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        assertEquals("sena", vm.uiState.value.confirmingRemoval?.id)
+        vm.onEvent(FriendListEvent.RemoveDismissed)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.confirmingRemoval)
+        assertEquals(emptyList(), social.removed)
+        assertEquals("sena", vm.row("sena")?.id)
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        vm.onEvent(FriendListEvent.RemoveConfirmed)
+        assertNull(vm.row("sena"), "the row goes before the server answers")
+        assertNull(vm.uiState.value.confirmingRemoval)
+        advanceUntilIdle()
+        assertEquals(listOf("sena"), social.removed)
+        assertNull(vm.row("sena"))
+    }
+
+    @Test
+    fun `a failed delete puts the friend back where they were`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena, jonas))).apply { removeError = AppError.Network }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        vm.onEvent(FriendListEvent.RemoveConfirmed)
+        advanceUntilIdle()
+        assertEquals(listOf("maya", "sena", "jonas"), vm.uiState.value.friends.map { it.id })
+        assertEquals(FriendAction.Remove, vm.uiState.value.failure?.action)
+    }
+
+    @Test
+    fun `a 404 on delete counts as done`() = runTest(dispatcher) {
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena))).apply { removeError = AppError.NotFound }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        vm.onEvent(FriendListEvent.RemoveConfirmed)
+        advanceUntilIdle()
+        assertNull(vm.row("sena"))
+        assertNull(vm.uiState.value.failure)
+    }
+
+    @Test
+    fun `a reload while a delete is on its way doesn't bring the friend back`() = runTest(dispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        val social = FakeSocialRepository(AppResult.Success(listOf(maya, sena))).apply { removeGate = gate }
+        val vm = viewModel(social)
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        vm.onEvent(FriendListEvent.RemoveConfirmed)
+        vm.onEvent(FriendListEvent.RetryClicked)
+        advanceUntilIdle()
+        assertNull(vm.row("sena"))
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.row("sena"))
+    }
+
+    @Test
+    fun `removing the last friend hands off to the empty screen`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(sena))))
+        advanceUntilIdle()
+
+        vm.onEvent(FriendListEvent.DeleteClicked("sena"))
+        vm.onEvent(FriendListEvent.RemoveConfirmed)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isEmpty)
+    }
+
+    @Test
+    fun `muted and archived come through from the server`() = runTest(dispatcher) {
+        val vm = viewModel(FakeSocialRepository(AppResult.Success(listOf(sena.copy(muted = true), maya.copy(archived = true)))))
+        advanceUntilIdle()
+        assertEquals(true, vm.row("sena")?.muted)
+        assertEquals(listOf("maya"), vm.uiState.value.archived.map { it.id })
+        assertEquals(listOf("sena"), vm.uiState.value.quietLately.map { it.id })
     }
 }

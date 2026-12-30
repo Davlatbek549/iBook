@@ -10,6 +10,8 @@ import com.example.dz.domain.usecase.social.AcceptFriendRequestUseCase
 import com.example.dz.domain.usecase.social.DeclineFriendRequestUseCase
 import com.example.dz.domain.usecase.social.GetFriendRequestsUseCase
 import com.example.dz.domain.usecase.social.GetFriendsUseCase
+import com.example.dz.domain.usecase.social.RemoveFriendUseCase
+import com.example.dz.domain.usecase.social.SetFriendPreferencesUseCase
 import com.example.dz.presentation.mvi.toPresentationMessage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -26,6 +28,8 @@ class FriendListViewModel(
     private val acceptFriendRequest: AcceptFriendRequestUseCase,
     private val declineFriendRequest: DeclineFriendRequestUseCase,
     private val getChats: GetChatsUseCase,
+    private val setFriendPreferences: SetFriendPreferencesUseCase,
+    private val removeFriend: RemoveFriendUseCase,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(FriendListUiState(isLoading = true))
     val uiState = _uiState.asStateFlow()
@@ -38,6 +42,26 @@ class FriendListViewModel(
 
     /** The cached lists are for opening on; after the first load they have nothing to add. */
     private var triedCache = false
+
+    /**
+     * Mutes and archives shown but not yet answered, per friend. A reload that lands meanwhile gets
+     * them laid over what it brings, so a row never flickers back to its old flag.
+     */
+    private val pendingMuted = mutableMapOf<String, Pending>()
+    private val pendingArchived = mutableMapOf<String, Pending>()
+
+    /** Friends taken off the list whose delete hasn't been answered yet; a reload leaves them off. */
+    private val pendingRemoved = mutableSetOf<String>()
+
+    private var nextCallId = 0L
+    private var nextFailureId = 0L
+
+    /**
+     * One flag's change on its way. [shown] is what the row shows meanwhile; [confirmed] is what
+     * the server is known to hold, which a failure goes back to. Only the newest call for a flag
+     * ([callId]) settles it: an older one answering late changes nothing the reader can see.
+     */
+    private data class Pending(val callId: Long, val shown: Boolean, val confirmed: Boolean)
 
     init {
         load()
@@ -53,6 +77,13 @@ class FriendListViewModel(
             FriendListEvent.RequestsDismissed -> _uiState.update { it.copy(isReviewingRequests = false, requestError = null) }
             is FriendListEvent.AcceptRequestClicked -> answer(event.requestId) { acceptFriendRequest(it) }
             is FriendListEvent.DeclineRequestClicked -> answer(event.requestId) { declineFriendRequest(it) }
+            is FriendListEvent.ArchiveToggled -> toggle(event.friendId, Flag.Archived)
+            is FriendListEvent.MuteToggled -> toggle(event.friendId, Flag.Muted)
+            is FriendListEvent.DeleteClicked -> _uiState.update { it.copy(confirmingRemovalId = event.friendId) }
+            FriendListEvent.RemoveDismissed -> _uiState.update { it.copy(confirmingRemovalId = null) }
+            FriendListEvent.RemoveConfirmed -> remove()
+            FriendListEvent.ArchivedSectionToggled -> _uiState.update { it.copy(isArchivedExpanded = !it.isArchivedExpanded) }
+            FriendListEvent.FailureShown -> _uiState.update { it.copy(failure = null) }
             FriendListEvent.ScreenResumed -> {
                 if (resumedBefore) refreshUnread()
                 resumedBefore = true
@@ -90,7 +121,7 @@ class FriendListViewModel(
                 val unread = chatsAsync.await().unreadCounts()
 
                 _uiState.update { state ->
-                    val friendRows = (friends as? AppResult.Success)?.data?.map { it.toFriendRowUi() }
+                    val friendRows = (friends as? AppResult.Success)?.data?.map { it.toFriendRowUi() }?.withPending()
                     val requestRows = (requests as? AppResult.Success)?.data?.map { it.toFriendRequestUi() }
                     val error = when {
                         friends is AppResult.Error -> friends.error
@@ -141,12 +172,124 @@ class FriendListViewModel(
         _uiState.update { state ->
             // Only into an empty screen: an answer from the server that beat the cache wins.
             if (state.friends.isNotEmpty() || state.requests.isNotEmpty()) state else state.copy(
-                friends = friends?.map { it.toFriendRowUi() } ?: state.friends,
+                friends = friends?.map { it.toFriendRowUi() }?.withPending() ?: state.friends,
                 requests = requests?.map { it.toFriendRequestUi() } ?: state.requests,
                 unreadCounts = unread ?: state.unreadCounts,
             )
         }
     }
+
+    private enum class Flag { Muted, Archived }
+
+    /**
+     * Mute or archive, shown at once and then sent. On failure the flag goes back to what the
+     * server holds and the toast says so. A 404 means they are already not friends — someone
+     * removed the other end — so the row goes, as it would have on the next load.
+     */
+    private fun toggle(friendId: String, flag: Flag) {
+        val row = _uiState.value.friends.firstOrNull { it.id == friendId } ?: return
+        val pending = if (flag == Flag.Muted) pendingMuted else pendingArchived
+        val current = if (flag == Flag.Muted) row.muted else row.archived
+        val target = !current
+        val callId = nextCallId++
+        pending[friendId] = Pending(callId = callId, shown = target, confirmed = pending[friendId]?.confirmed ?: current)
+        setFlag(friendId, flag, target)
+
+        viewModelScope.launch {
+            val result = when (flag) {
+                Flag.Muted -> setFriendPreferences(friendId, muted = target)
+                Flag.Archived -> setFriendPreferences(friendId, archived = target)
+            }
+            val latest = pending[friendId]
+            when {
+                result is AppResult.Error && result.error == AppError.NotFound -> dropFriend(friendId)
+                // A newer call for this flag is on its way and decides what the row shows. If this
+                // one went through, the newer one's failure must go back to this value instead.
+                latest == null || latest.callId != callId -> if (result is AppResult.Success && latest != null) {
+                    pending[friendId] = latest.copy(confirmed = target)
+                }
+                result is AppResult.Success -> pending.remove(friendId)
+                else -> {
+                    pending.remove(friendId)
+                    setFlag(friendId, flag, latest.confirmed)
+                    fail(
+                        name = row.name,
+                        action = when (flag) {
+                            Flag.Muted -> if (target) FriendAction.Mute else FriendAction.Unmute
+                            Flag.Archived -> if (target) FriendAction.Archive else FriendAction.Unarchive
+                        },
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * The confirmed delete: the row goes at once. On failure it comes back where it was; a 404 is
+     * success, since they were already not friends.
+     */
+    private fun remove() {
+        val friendId = _uiState.value.confirmingRemovalId ?: return
+        val state = _uiState.value
+        val index = state.friends.indexOfFirst { it.id == friendId }
+        val row = state.friends.getOrNull(index)
+        _uiState.update { it.copy(confirmingRemovalId = null) }
+        if (row == null || friendId in pendingRemoved) return
+
+        pendingRemoved += friendId
+        _uiState.update { it.copy(friends = it.friends.filterNot { friend -> friend.id == friendId }) }
+
+        viewModelScope.launch {
+            val result = removeFriend(friendId)
+            pendingRemoved -= friendId
+            if (result is AppResult.Error && result.error != AppError.NotFound) {
+                _uiState.update { now ->
+                    if (now.friends.any { it.id == friendId }) now
+                    else now.copy(friends = now.friends.toMutableList().apply { add(index.coerceAtMost(size), row) })
+                }
+                fail(name = row.name, action = FriendAction.Remove)
+            } else {
+                pendingMuted.remove(friendId)
+                pendingArchived.remove(friendId)
+            }
+        }
+    }
+
+    private fun dropFriend(friendId: String) {
+        pendingMuted.remove(friendId)
+        pendingArchived.remove(friendId)
+        _uiState.update { state ->
+            state.copy(
+                friends = state.friends.filterNot { it.id == friendId },
+                confirmingRemovalId = state.confirmingRemovalId.takeUnless { it == friendId },
+            )
+        }
+    }
+
+    private fun setFlag(friendId: String, flag: Flag, value: Boolean) {
+        _uiState.update { state ->
+            state.copy(friends = state.friends.map {
+                when {
+                    it.id != friendId -> it
+                    flag == Flag.Muted -> it.copy(muted = value)
+                    else -> it.copy(archived = value)
+                }
+            })
+        }
+    }
+
+    private fun fail(name: String, action: FriendAction) {
+        _uiState.update { it.copy(failure = FriendActionFailure(id = nextFailureId++, action = action, friendName = name)) }
+    }
+
+    /** What the server or the cache sent, with the changes still on their way laid over it. */
+    private fun List<FriendRowUi>.withPending(): List<FriendRowUi> =
+        filterNot { it.id in pendingRemoved }.map { row ->
+            row.copy(
+                muted = pendingMuted[row.id]?.shown ?: row.muted,
+                archived = pendingArchived[row.id]?.shown ?: row.archived,
+            )
+        }
 
     /**
      * Only the counts, quietly: opening a thread marks it read on the server, so coming back from

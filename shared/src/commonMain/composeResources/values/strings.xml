@@ -347,6 +347,25 @@
         <item quantity="one">%1$d unread message</item>
         <item quantity="other">%1$d unread messages</item>
     </plurals>
+    <string name="friends_archived_count">Archived · %1$d</string>
+    <string name="friends_archived_show">Show archived friends</string>
+    <string name="friends_archived_hide">Hide archived friends</string>
+    <string name="friends_muted">Muted</string>
+    <string name="friends_action_archive">Archive</string>
+    <string name="friends_action_unarchive">Unarchive</string>
+    <string name="friends_action_mute">Mute</string>
+    <string name="friends_action_unmute">Unmute</string>
+    <string name="friends_action_delete">Delete</string>
+    <string name="friends_remove_title">Remove %1$s as a friend?</string>
+    <string name="friends_remove_body">You'll disappear from each other's lists. Your messages are kept, and the chat comes back if you become friends again.</string>
+    <string name="friends_remove_cancel">Cancel</string>
+    <string name="friends_remove_confirm">Remove</string>
+    <string name="friends_failed_archive">Couldn't archive %1$s</string>
+    <string name="friends_failed_unarchive">Couldn't unarchive %1$s</string>
+    <string name="friends_failed_mute">Couldn't mute %1$s</string>
+    <string name="friends_failed_unmute">Couldn't unmute %1$s</string>
+    <string name="friends_failed_remove">Couldn't remove %1$s</string>
+    <string name="friends_failed_body">It's back as it was. Try again in a moment.</string>
     <string name="social_loading_slow_hint">The first load can take up to a minute while the server wakes up.</string>
     <string name="social_try_again">Try again</string>
     <string name="invite_title">Invite friends</string>

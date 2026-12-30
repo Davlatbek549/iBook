@@ -379,7 +379,7 @@ val coreModule = module {
     factory { (bookId: String) -> ReadingViewModel(bookId, get(), get(), get(), get(), get(), get(), get(), get()) }
     factory { SettingsViewModel(get(), get(), get(), get(), get()) }
 
-    factory { FriendListViewModel(get(), get(), get(), get(), get()) }
+    factory { FriendListViewModel(get(), get(), get(), get(), get(), get(), get()) }
     factory { (friendId: String) -> FriendDetailViewModel(friendId, get()) }
     factory { (friendId: String) -> ChatViewModel(friendId, get(), get(), get()) }
     factory { InviteFriendsViewModel(get(), get()) }

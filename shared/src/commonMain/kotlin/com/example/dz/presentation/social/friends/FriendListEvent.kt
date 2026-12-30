@@ -10,6 +10,22 @@ sealed interface FriendListEvent {
     data class AcceptRequestClicked(val requestId: String) : FriendListEvent
     data class DeclineRequestClicked(val requestId: String) : FriendListEvent
 
+    /** Archive, or Unarchive for an archived friend: the swipe-left action or a full right swipe. */
+    data class ArchiveToggled(val friendId: String) : FriendListEvent
+
+    /** Mute, or Unmute for a muted friend. */
+    data class MuteToggled(val friendId: String) : FriendListEvent
+
+    /** Delete on a row only asks; nothing changes until [RemoveConfirmed]. */
+    data class DeleteClicked(val friendId: String) : FriendListEvent
+    data object RemoveConfirmed : FriendListEvent
+    data object RemoveDismissed : FriendListEvent
+
+    data object ArchivedSectionToggled : FriendListEvent
+
+    /** The failure toast has been up long enough. */
+    data object FailureShown : FriendListEvent
+
     /** Back in front, after a chat or anywhere else: the unread counts may have changed. */
     data object ScreenResumed : FriendListEvent
 }

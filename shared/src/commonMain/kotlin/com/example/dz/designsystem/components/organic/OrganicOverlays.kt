@@ -282,6 +282,9 @@ fun OrganicConfirmDialog(
  * A short confirmation that floats above the bottom of the screen — "Profile updated". A 60dp
  * neutral-900 pill with a sage check. The caller decides how long it stays; it announces itself to
  * screen readers when it appears.
+ *
+ * Something that didn't go through passes [OrganicIcons.Alert] on [OrganicColors.danger] instead,
+ * so a failure never wears the check.
  */
 @Composable
 fun OrganicToast(
@@ -289,6 +292,8 @@ fun OrganicToast(
     title: String,
     modifier: Modifier = Modifier,
     body: String? = null,
+    icon: ImageVector = OrganicIcons.Check,
+    iconBackground: Color = OrganicColors.accent2_500,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -308,10 +313,10 @@ fun OrganicToast(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(OrganicColors.accent2_500),
+                modifier = Modifier.size(42.dp).clip(CircleShape).background(iconBackground),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(OrganicIcons.Check, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
+                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
             }
             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
